@@ -13,3 +13,5 @@ tests/screenshots/
 tests/balance.json
 # 試作環境でのビルド作業ログ
 claude-build*.log
+# 告知動画の BGM（npm run promo で tools/promo/make-bgm.mjs が作り直す）
+tools/promo/bgm.wav

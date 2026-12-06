@@ -52,11 +52,11 @@ const tpl = fs.readFileSync(path.join(__dirname, 'src/game.html'), 'utf8');
 for (const ph of ['/*__THREE__*/', '/*__LOGIC__*/']) {
   if (tpl.split(ph).length !== 2) { console.error('ERROR: placeholder ' + ph + ' must appear exactly once'); process.exit(1); }
 }
-// favicon：public/favicon.svg を data URI にして埋め込む（単一ファイルのプレビューでもアイコンが出るように。公開時は public/favicon.svg も参照する）
-if (tpl.split('__FAVICON_DATA_URI__').length !== 2) { console.error('ERROR: placeholder __FAVICON_DATA_URI__ must appear exactly once'); process.exit(1); }
+// favicon：ルートの index.html（単一ファイル版）は public/favicon.svg を data URI で埋め込む。公開用の dist/<slug>/index.html は同じフォルダの ./favicon.svg を参照する
+if (tpl.split('__FAVICON_HREF__').length !== 2) { console.error('ERROR: placeholder __FAVICON_HREF__ must appear exactly once'); process.exit(1); }
 const favicon = 'data:image/svg+xml;base64,' + fs.readFileSync(path.join(__dirname, 'public/favicon.svg')).toString('base64');
 const safe = s => s.replace(/<\/script/gi, '<\\/script');
-const html = tpl.replace('__FAVICON_DATA_URI__', () => favicon).replace('/*__THREE__*/', () => safe(threeScript)).replace('/*__LOGIC__*/', () => safe(logic));
+const html = tpl.replace('__FAVICON_HREF__', () => favicon).replace('/*__THREE__*/', () => safe(threeScript)).replace('/*__LOGIC__*/', () => safe(logic));
 
 // 地雷チェック：リンクタグ（a + href）はどこにも置かない
 for (const [name, text] of [['src/game.html', tpl], ['src/logic.js', logic], ['index.html', html]]) {
@@ -69,14 +69,24 @@ const badLink = (html.match(/<link\b[^>]*>/gi) || []).filter(tag => {
   const href = (tag.match(/\bhref\s*=\s*["']([^"']*)["']/i) || [])[1];
   if (href === undefined) return false;
   const iconRel = /^(icon|shortcut icon|apple-touch-icon)$/i.test(rel.trim());
-  const okHref = /^data:image\//i.test(href) || /^(\.\/)?public\/[\w.\-\/]+$/.test(href);
+  const okHref = /^data:image\//i.test(href) || /^(\.\/)?(public\/)?[\w.\-\/]+$/.test(href);
   return !(iconRel && okHref);
 });
 if (badLink.length) { console.error('ERROR: external/disallowed <link href> found: ' + badLink[0].slice(0, 120) + ' — index.html not written'); process.exit(1); }
-if (/<script[^>]+src=|(src|href|content)\s*=\s*["']\s*(https?:)?\/\/|url\(\s*["']?\s*(https?:)?\/\/|import\s*\(|@font-face/i.test(html)) {
+// OGP のメタタグ（og:url・og:image）だけは公開 URL（https://game.chozo.net/<slug>/）を書くので検査から外す。読み込みは発生しない
+const OG_URL_RE = /<meta property="og:(url|image)" content="https:\/\/game\.chozo\.net\/ski-jump\/[\w.\-]*">/g;
+if (/<script[^>]+src=|(src|href|content)\s*=\s*["']\s*(https?:)?\/\/|url\(\s*["']?\s*(https?:)?\/\/|import\s*\(|@font-face/i.test(html.replace(OG_URL_RE, ''))) {
   console.error('ERROR: external reference found — index.html not written'); process.exit(1);
 }
 const MB = Buffer.byteLength(html) / 1024 / 1024;
 if (MB > 4) { console.error(`ERROR: index.html would be ${MB.toFixed(2)} MB (> 4 MB) — not written`); process.exit(1); }
 fs.writeFileSync(path.join(__dirname, 'index.html'), html);
+// 公開用：dist/<slug>/ を空にしてから index.html（favicon は ./favicon.svg を参照）と public/ の中身（favicon.svg・ogp.png）を置く
+const SLUG = 'ski-jump', DIST = path.join(__dirname, 'dist', SLUG), PUB = path.join(__dirname, 'public');
+const distHtml = html.replace('href="' + favicon + '"', 'href="./favicon.svg"');
+if (distHtml === html) { console.error('ERROR: favicon link not found for dist'); process.exit(1); }
+fs.rmSync(path.join(__dirname, 'dist'), { recursive: true, force: true }); fs.mkdirSync(DIST, { recursive: true });
+fs.writeFileSync(path.join(DIST, 'index.html'), distHtml);
+fs.cpSync(PUB, DIST, { recursive: true });
+console.log('dist/' + SLUG + '/: ' + fs.readdirSync(DIST).join(', '));
 console.log(`built index.html (${MB.toFixed(2)} MB, ${Buffer.byteLength(html)} bytes, three r${threeVersion.split('.')[1]})`);

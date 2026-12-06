@@ -22,9 +22,18 @@ npm test              # ロジックのテスト（ブラウザ不要。tests/ba
 npm run test:screen   # 画面テスト（Google Chrome をヘッドレスで使う。tests/screenshots/ に撮る）
 npm run serve         # http://localhost:8080/ で遊ぶ（npx で http-server を使う）
 npm run ogp           # public/ogp.png を作り直す（先に npm run build）
+npm run deploy        # ビルドして Cloudflare Workers に公開（https://game.chozo.net/ski-jump/）
+npm run promo         # 告知動画（縦型 1080×1920・約28秒）を ../video/ に作る
 ```
 - 画面テストと OGP 作成のブラウザ起動は `tests/pw.js` の 1 か所だけ（スキルのひな形そのまま）。playwright-core ＋ インストール済みの Google Chrome（`channel: 'chrome'`）を使う。Chrome が標準の場所にない環境では、環境変数 `PW_CHROME_PATH` に実行ファイルのパスを入れて実行する（例：`PW_CHROME_PATH=/path/to/chrome npm run test:screen`）。パスはファイルに書かない。
-- `index.html` と `tests/screenshots/` は生成物なので `.gitignore` に入れてある。clone したらまず `npm run build`。
+- `index.html`・`dist/`・`tests/screenshots/` は生成物なので `.gitignore` に入れてある。clone したらまず `npm run build`。
+- `npm run build` はルートの `index.html`（単一ファイル版。favicon を data URI で埋め込む）と、公開用の `dist/ski-jump/`（`index.html`＋`public/` の中身。favicon は `./favicon.svg` を参照）を作る。`dist/` は毎回空にしてから書き出す。
+
+## 公開（Cloudflare Workers）
+- 公開URL：**https://game.chozo.net/ski-jump/**（2026-12-06 に初回公開）
+- `wrangler.jsonc`：Worker 名 `ski-jump`、静的アセット `./dist`、ルートは `game.chozo.net/ski-jump` と `game.chozo.net/ski-jump/*`（ゾーン `chozo.net`）。workers.dev とプレビュー URL は使わない
+- 手順：`npm run deploy`（＝ `npm run build && wrangler deploy`）。事前確認は `npx wrangler deploy --dry-run`
+- 初回公開時の確認（2026-12-06）：`/ski-jump/`・`/ski-jump/favicon.svg`・`/ski-jump/ogp.png` が 200、`/ski-jump` は `/ski-jump/` へ移動、公開 HTML に絶対 URL の og:url・og:image が入っていること、公開 HTML が `dist/ski-jump/index.html` と同一であること、同じドメインの他のゲーム（`/shiwasu/`）とトップが 200 のままであること
 
 ## フェーズ（v7）
 **タイトル → 助走/踏み切り（inrun）→ 飛行（flight）→ 着地（landed：テレマークの演出 2.2 秒）→ 結果（result）**。「はじめる」「もう一度」を押すと風待ちを経ずにそのまま助走が始まる。
@@ -142,7 +151,7 @@ webgame-prototype スキルの `references/game-hooks.md` の約束どおり。`
 - 約束の入口：`manual(on)`、`step(dt)`、`state()`、`start()`（はじめる／もう一度。**v7：そのまま助走が始まる**）、`touchDown/Move/Up(x, y)`、`drainEvents()`（takeoff / bandIn / bandOut / milestone / landPress / touch / landed / phase。**tumble は無くなった**。landed に `telemark`・`byButton`・`newBest` を追加）
 - `state()`：v7 で `waitLeft`・`wind`・`wobble` を削除し、`landedT`・`sway`（見た目のふらつき）・`result.telemark`・`result.byButton`・`result.newBest` を追加
 - このゲーム用の追加：`advance(dt)`、`settle(n)`、`tap()`・`land()`・`hold(dir)`・`toTitle()`、`G`・`L`・`autopilot`・`teleport`・`setPitch`・`forceBand`・`bandVisible`・`bandScreen`・`jumper`（v7：`tele`・`footSplit`・`frontKneeY`・`rearKneeY` を追加）・`gl`・`world`・`canvasStats`・`freeze`・`timeScale` など。**`go()`・`setWind()`・`setWobble()` は削除**
-- ゲーム内時間に寄せていないもの（v6 から変わらず）：効果音（`AC.currentTime` を直接使う。`audio.capture / render` 未実装）、CSS アニメーション（バナー・PERFECT!・テレマーク！の表示）、飛行開始時の `requestAnimationFrame(resize)`、タイトル画面のカメラの回転、`?seed` が無いときのシード（v7 では結果に影響しない）
+- ゲーム内時間に寄せていないもの（v6 から変わらず）：普段の効果音（`AC.currentTime` を直接使う。告知動画の書き出しでは `__game.audio.render` が動画の時刻で鳴らす）、CSS アニメーション（バナー・PERFECT!・テレマーク！の表示）、飛行開始時の `requestAnimationFrame(resize)`、タイトル画面のカメラの回転、`?seed` が無いときのシード（v7 では結果に影響しない）
 
 ## テスト結果（2026-12-05、この VM）
 ### ロジック（`npm test`）：**52 passed / 0 failed**（v6 は 69）
@@ -183,14 +192,22 @@ webgame-prototype スキルの `references/game-hooks.md` の約束どおり。`
 - **本物の Google Chrome では未実行**：この VM には Chrome が標準の場所に無いので、画面テストと OGP 作成は `PW_CHROME_PATH` で Playwright の Chromium を指定して実行した
 - favicon は v5 のまま（海とジャンパーの絵）。ゲームに海はもう無いので、描き直すかはメイン環境で判断
 
+## 告知動画（`npm run promo`）
+- 出力：アプリの隣の `../video/`。`ski-jump-promo.mp4`（本編。1080×1920・30fps・約 28.4 秒・-14 LUFS）、`ski-jump-promo-cover.jpg`（表紙＝エンドカード）、`ski-jump-promo-sheet.jpg`（2 秒おきの一覧）。途中ファイルは `../video/work/`。動画はリポジトリに含めない
+- 仕組み：`npm run build` → `tools/promo/make-bgm.mjs`（BGM を一から合成して `tools/promo/bgm.wav` に書き出す。生成物なので .gitignore）→ `tools/promo/record.mjs`（`dist/ski-jump/` を `?promo=1` で開き、ヘッドレスの Google Chrome で 1 コマずつ撮って ffmpeg-static で MP4 化）。道具は promo-video スキルのひな形のまま。台本は `tools/promo/scenario.js`、見た目（空の色の背景・字幕・エンドカード）は `tools/promo/promo.css`。`tools/promo/package.json` の `"type": "module"` は、ルートの CommonJS（build.js など）を変えずに台本を ES モジュールで読むため
+- 構成：大都会の上空を飛ぶ場面（つかみ「どこまで飛べる！？」）→ タイトル → 助走と PERFECT 踏み切り（スロー）→ 気流の帯に乗る → ×3 早送り → 砂漠・雪原・溶岩地帯（`__game.teleport` で帯の中心へ移して自動操縦）→ テレマーク着地（スロー）→ 結果画面 → エンドカード（URL）
+- 音：ゲームの効果音（風の音を含む）＋ 合成 BGM（音量 0.10。効果音より約 13 dB 小さい）。音源ファイルは使っていない
+- 確認用の速いモード：`PROMO_EVERY=15 npm run promo`（15 コマおきに撮って `../video/ski-jump-promo-preview.jpg` を作る）。音だけ書き出し直す：`PROMO_ENCODE_ONLY=1 node tools/promo/record.mjs`
+- ゲーム側の入口：`?promo=1` でも `?debug` と同じく `window.__game` を公開する。告知動画のために `__game.audio`（`capture` / `drain` / `resync` / `render`）を足した。効果音は capture 中は鳴らさず記録し、書き出し時に普段と同じ効果音の関数を OfflineAudioContext で鳴らす（風の音は変化があったときだけ `wind` として記録）
+
 ## favicon と OGP 画像
 - `public/favicon.svg`：手で書いた SVG（青い角丸の空、海の波、赤い体と黄色い V 字の板のジャンパー）。直すときはこのファイルを編集して `npm run build`
 - `public/ogp.png`（1200×630）：`npm run build && npm run ogp` で作り直す。v7 で作り直した（タイトル画面と街の上空の飛行画面を撮り、タイトル「スキージャンプ 風に乗って飛べ」・「気流の帯に乗って、どこまでも飛べ。」・「踏み切る・帯に乗る・テレマーク」を合成）。文字は OS の日本語フォントで描く
-- `src/game.html` の `<head>` に description・og:title・og:description・og:image（相対パス `public/ogp.png`）・twitter:card を入れてある。v7 で description から「風を読んで」を外した
-- build.js の外部参照チェック・`<a href=` の禁止は変えていない
+- `src/game.html` の `<head>` に description・og:site_name・og:title・og:description・og:url・og:image（絶対 URL `https://game.chozo.net/ski-jump/ogp.png`）・og:image:alt・og:locale・twitter:card を入れてある。v7 で description から「風を読んで」を外した
+- build.js の外部参照チェック・`<a href=` の禁止は変えていない。ただし公開時に og:url・og:image を絶対 URL にしたので、その 2 つのメタタグ（`https://game.chozo.net/ski-jump/` 以下）だけは外部参照チェックから外している（読み込みは発生しない）
 
 ## 引き継ぎメモ（2026-12-06、v7）
-- **いまの版**：v7（気流に乗って遠くまで飛ぶゲーム。風・ブレ・着地の失敗を廃止、テレマーク無条件成功。SPEC_v7.md）。package.json の version 0.7.0。プロジェクト名 `ski_jump`、slug は `ski-jump`（package.json の name、公開URL・リポジトリ名用）。このコミットが git の初回コミットで、タグ `v7` を付けた。**v1〜v6 は git 導入前の開発で、履歴は SPEC.md / SPEC_v2.md 〜 SPEC_v6.md が正本**（旧版の index.html は残していない）。GitHub リポジトリ（chozo/ski-jump、非公開想定）の作成と push は、書き込み権限のあるトークンの用意ができてから行う（このメモ時点では未実施）
+- **いまの版**：v7（気流に乗って遠くまで飛ぶゲーム。風・ブレ・着地の失敗を廃止、テレマーク無条件成功。SPEC_v7.md）。package.json の version 0.7.0。プロジェクト名 `ski_jump`、slug は `ski-jump`（package.json の name、公開URL・リポジトリ名用）。このコミットが git の初回コミットで、タグ `v7` を付けた。**v1〜v6 は git 導入前の開発で、履歴は SPEC.md / SPEC_v2.md 〜 SPEC_v6.md が正本**（旧版の index.html は残していない）。GitHub リポジトリ chozo/ski-jump（非公開）は作成・push 済み（2026-12-06 にメイン環境で確認）
 - **主な経緯**：v1 試作 2D（SPEC.md）→ v2 3D背後カメラ（SPEC_v2.md）→ v3 気流帯＋風予報（SPEC_v3.md）→ v4 無操作≒K点の調整（SPEC_v4.md）→ v5 無限ループ地形（SPEC_v5.md）→ スキル準拠の整備（package.json / tests/pw.js / window.__game / favicon・OGP）→ v6 難易度の緩和とゾーン階段（SPEC_v6.md）→ v7 コンセプト再定義（SPEC_v7.md）
 - **決まった仕様・ユーザーの決定（変えないもの）**
   - 気流に乗って遠くまで飛ぶゲーム。判断は踏み切りのタイミングと飛行中の姿勢コントロールの 2 つ（v7、2026-12-06 のユーザー決定）
@@ -204,7 +221,7 @@ webgame-prototype スキルの `references/game-hooks.md` の約束どおり。`
 - **試したがやめたこと**：突風（ランダムな強風）＝運要素が強く v3 で廃止し気流帯へ。風待ち・風予報＝記録への影響が小さいとして v7 で廃止。ブレと地形による着地失敗・転倒＝v7 で廃止（着地はテレマーク無条件成功に一本化）。海と対岸のゴール＝v5 の無限ループ化で廃止。v7 の調整で GR_BASE 1.09 も試したが長くなりすぎたので 1.07 にした
 - **確認済み**（2026-12-06、この VM）：プロジェクト内と、git clone したきれいな複製の両方で `npm ci` → `npm run build` → `npm test`（52/52）→ `npm run test:screen`（114/114）が通ること。絶対パスの混入チェック（スキル指定の grep）と秘密情報チェック（.env・トークン・個人メール）も実施済み
 - **未確認**：人が遊んだ感触（特に着地が無条件成功になったことの手応え）、実機（iPhone / Android の表示・タッチ・fps）、音を耳で聞くこと、本物の Google Chrome での画面テスト
-- **既知の問題・気になっている点**：効果音は `__game.audio`（capture / render）に未対応。og:image は相対パス（公開時に絶対 URL 化を検討）。favicon は海の絵のまま（ゲームに海は無いので描き直すかはメイン環境で判断）。テレマーク着地の脚の付け根が角度により少し不自然に見えることがある。`?seed` は v7 では結果に影響しない（互換のため残した）
+- **既知の問題・気になっている点**：効果音の `__game.audio`（capture / drain / resync / render）は告知動画のために 2026-12-06 に対応した。og:image は 2026-12-06 の公開時に絶対 URL 化済み。OGP 画像に公開 URL の文字は入っていない。favicon は海の絵のまま（ゲームに海は無いので描き直すかはメイン環境で判断）。テレマーク着地の脚の付け根が角度により少し不自然に見えることがある。`?seed` は v7 では結果に影響しない（互換のため残した）
 - **この環境（Muse）固有の事情**：試作 VM には Google Chrome が標準の場所に無いので、画面テストと OGP 作成は `PW_CHROME_PATH` に Playwright の Chromium headless shell を指定して実行した（パスはプロジェクトのどのファイルにも書いていない。メイン環境では標準の Chrome でそのまま動く想定）。`npm run serve` は npx で http-server を取得するので初回はネットワークが要る
 - **外部素材とライセンス**：外部の画像・フォント・音は使っていない。Three.js r187（MIT）を npm から入れてビルドで埋め込む。favicon と OGP 画像はこのプロジェクトで作ったもの
 - **Notion のページ**：ゲームアイデア DB「スキージャンプ 風に乗って飛べ」 https://app.notion.com/p/426623cbabd98141a1b2c0eb90f6f2cb

@@ -3,16 +3,22 @@
   "version": "0.7.0",
   "private": true,
   "license": "MIT",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "build": "node build.js",
     "serve": "npx --yes http-server -p 8080 -c-1 .",
     "test": "node tests/logic.test.js",
     "test:screen": "node tests/screens.js",
-    "ogp": "node tools/make-ogp.js"
+    "ogp": "node tools/make-ogp.js",
+    "deploy": "npm run build && wrangler deploy",
+    "promo": "npm run build && node tools/promo/make-bgm.mjs && node tools/promo/record.mjs"
   },
   "devDependencies": {
+    "ffmpeg-static": "^5.3.0",
     "playwright-core": "^1.65.1",
-    "three": "0.187.0"
+    "three": "0.187.0",
+    "wrangler": "^4.171.0"
   }
 }

@@ -6,14 +6,17 @@
 <title>スキージャンプ 風に乗って飛べ</title>
 <meta name="description" content="気流の帯に乗って、どこまでも飛べ。タイミングよく踏み切り、姿勢を操って気流に乗り続ける。8 つの地形が無限に続く空を飛ぶ 3D スキージャンプ。">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="スキージャンプ 風に乗って飛べ">
 <meta property="og:title" content="スキージャンプ 風に乗って飛べ">
 <meta property="og:description" content="気流の帯に乗って、どこまでも飛べ。タイミングよく踏み切り、姿勢を操って気流に乗り続ける。8 つの地形が無限に続く空を飛ぶ 3D スキージャンプ。">
-<meta property="og:image" content="public/ogp.png">
+<meta property="og:url" content="https://game.chozo.net/ski-jump/">
+<meta property="og:image" content="https://game.chozo.net/ski-jump/ogp.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="スキージャンプ 風に乗って飛べ：街の上空で気流の帯に乗って飛ぶジャンパーのゲーム画面">
+<meta property="og:locale" content="ja_JP">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" type="image/svg+xml" href="public/favicon.svg">
-<link rel="icon" type="image/svg+xml" href="__FAVICON_DATA_URI__">
+<link rel="icon" type="image/svg+xml" href="__FAVICON_HREF__">
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; background: #0b1622; overflow: hidden; overscroll-behavior: none; }
@@ -184,7 +187,7 @@
   'use strict';
   var L = window.SkiLogic;
   var Q = new URLSearchParams(location.search);
-  var DEBUG = Q.has('debug');
+  var DEBUG = Q.has('debug') || Q.has('promo');   // ?promo=1 は告知動画の撮影（tools/promo/）。確認用の入口 window.__game を同じく公開する
   var seed = Q.has('seed') ? (+Q.get('seed') || 1) : ((Date.now() ^ (Math.random() * 1e9)) >>> 0);
   var G = L.createGame(seed);
   var BEST_KEY = 'skiJumpSeaBest';
@@ -901,21 +904,26 @@
     windGain = AC.createGain(); windGain.gain.value = 0;
     windNode.connect(windFilt); windFilt.connect(windGain); windGain.connect(master); windNode.start();
   }
+  // 効果音の出力先。普段は AC と master。告知動画の書き出し（__game.audio.render）の間だけ、渡された OfflineAudioContext に差し替える
+  var OUT = null;   // { ctx, dest, t0, noise }
+  function outCtx() { return OUT ? OUT.ctx : AC; }
+  function outNow() { return OUT ? OUT.t0 : AC.currentTime; }
+  function outDest() { return OUT ? OUT.dest : master; }
   function tone(f, dur, type, vol, when, slideTo) {
-    if (!AC) return;
-    var t = AC.currentTime + (when || 0), o = AC.createOscillator(), g = AC.createGain();
+    var C = outCtx(); if (!C) return;
+    var t = outNow() + (when || 0), o = C.createOscillator(), g = C.createGain();
     o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
     if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.2, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.05);
+    o.connect(g); g.connect(outDest()); o.start(t); o.stop(t + dur + 0.05);
   }
   function noise(dur, ftype, freq, vol, when, freqTo, q) {
-    if (!AC) return;
-    var t = AC.currentTime + (when || 0), s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
-    s.buffer = noiseBuf; f.type = ftype; f.frequency.setValueAtTime(freq, t); if (freqTo) f.frequency.exponentialRampToValueAtTime(freqTo, t + dur);
+    var C = outCtx(); if (!C) return;
+    var t = outNow() + (when || 0), s = C.createBufferSource(), f = C.createBiquadFilter(), g = C.createGain();
+    s.buffer = OUT ? OUT.noise : noiseBuf; f.type = ftype; f.frequency.setValueAtTime(freq, t); if (freqTo) f.frequency.exponentialRampToValueAtTime(freqTo, t + dur);
     f.Q.value = q || 1;
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.08, dur * 0.3)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    s.connect(f); f.connect(g); g.connect(master); s.start(t, Math.random()); s.stop(t + dur + 0.05);
+    s.connect(f); f.connect(g); g.connect(outDest()); s.start(t, OUT ? 0.5 : Math.random()); s.stop(t + dur + 0.05);
   }
   var SFX = {
     click: function () { tone(880, 0.08, 'square', 0.08); },
@@ -936,7 +944,37 @@
       [784, 988, 1175, 1568].forEach(function (f, i) { tone(f, 0.3, 'triangle', 0.14, 0.25 + i * 0.1); });
     }
   };
+  // 告知動画の撮影用：capture 中は効果音を鳴らさず { name, args } を記録する（__game.audio.drain で渡す）。風の音は変化があったときだけ 'wind' として記録する
+  var sfxCapture = false, sfxQueue = [], lastWind = null;
+  var SFX_RAW = {};
+  Object.keys(SFX).forEach(function (k) {
+    SFX_RAW[k] = SFX[k];
+    SFX[k] = function () { var a = [].slice.call(arguments); if (sfxCapture) { sfxQueue.push({ name: k, args: a }); return; } SFX_RAW[k].apply(null, a); };
+  });
+  var renderOuts = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function renderOut(ctx) {   // 書き出し用の AudioContext ごとに master・ノイズ・風の音のノードを 1 回だけ作る
+    var o = renderOuts.get(ctx); if (o) return o;
+    var m = ctx.createGain(); m.gain.value = 0.7; m.connect(ctx.destination);
+    var nb = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = nb.getChannelData(0), r = L.rng(7);
+    for (var i = 0; i < d.length; i++) d[i] = r() * 2 - 1;
+    var wn = ctx.createBufferSource(); wn.buffer = nb; wn.loop = true;
+    var wf = ctx.createBiquadFilter(); wf.type = 'bandpass'; wf.frequency.value = 500; wf.Q.value = 0.8;
+    var wg = ctx.createGain(); wg.gain.value = 0;
+    wn.connect(wf); wf.connect(wg); wg.connect(m); wn.start(0);
+    o = { dest: m, noise: nb, windGain: wg, windFilt: wf }; renderOuts.set(ctx, o); return o;
+  }
+  function renderSfx(ctx, name, args, when) {
+    var o = renderOut(ctx);
+    if (name === 'wind') { o.windGain.gain.setTargetAtTime(Math.min(0.5, args[0]), when, 0.12); o.windFilt.frequency.setTargetAtTime(args[1], when, 0.15); return; }
+    if (!SFX_RAW[name]) return;
+    var prev = OUT; OUT = { ctx: ctx, dest: o.dest, t0: when, noise: o.noise };
+    try { SFX_RAW[name].apply(null, args || []); } finally { OUT = prev; }
+  }
   function setWindSound(level, freq) {
+    if (sfxCapture) {
+      if (!lastWind || Math.abs(lastWind[0] - level) > 0.005 || Math.abs(lastWind[1] - freq) > 8) { lastWind = [level, freq]; sfxQueue.push({ name: 'wind', args: [level, freq] }); }
+      return;
+    }
     if (!AC || !windGain) return;
     windGain.gain.setTargetAtTime(Math.min(0.5, level), AC.currentTime, 0.12);
     windFilt.frequency.setTargetAtTime(freq, AC.currentTime, 0.15);
@@ -1372,6 +1410,13 @@
       touchMove: function (x, y) { touchMove(x, y); },
       touchUp: function (x, y) { touchUp(x, y); },
       drainEvents: function () { var e = hookEvents; hookEvents = []; return e; },
+      // 告知動画の音（promo-video スキルの約束）。render は普段と同じ効果音の関数を、渡された AudioContext の時刻 when で鳴らす
+      audio: {
+        capture: function (on) { sfxCapture = !!on; sfxQueue = []; lastWind = null; },
+        drain: function () { var q = sfxQueue; sfxQueue = []; return q; },
+        resync: function () { if (lastWind) sfxQueue.push({ name: 'wind', args: lastWind.slice() }); },
+        render: renderSfx
+      },
       // ---- このゲーム用（v5 までの window.__ski の中身） ----
       G: G, L: L, THREE: THREE,
       state: function () { var f = G.flight; return { phase: G.phase, time: gameTime, manual: manual, inrunT: G.inrunT, landedT: G.landedT,
