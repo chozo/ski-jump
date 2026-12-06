@@ -207,7 +207,7 @@ webgame-prototype スキルの `references/game-hooks.md` の約束どおり。`
 - build.js の外部参照チェック・`<a href=` の禁止は変えていない。ただし公開時に og:url・og:image を絶対 URL にしたので、その 2 つのメタタグ（`https://game.chozo.net/ski-jump/` 以下）だけは外部参照チェックから外している（読み込みは発生しない）
 
 ## 引き継ぎメモ（2026-12-06、v7）
-- **いまの版**：v7（気流に乗って遠くまで飛ぶゲーム。風・ブレ・着地の失敗を廃止、テレマーク無条件成功。SPEC_v7.md）。package.json の version 0.7.0。プロジェクト名 `ski_jump`、slug は `ski-jump`（package.json の name、公開URL・リポジトリ名用）。このコミットが git の初回コミットで、タグ `v7` を付けた。**v1〜v6 は git 導入前の開発で、履歴は SPEC.md / SPEC_v2.md 〜 SPEC_v6.md が正本**（旧版の index.html は残していない）。GitHub リポジトリ chozo/ski-jump（非公開）は作成・push 済み（2026-12-06 にメイン環境で確認）
+- **いまの版**：v7（気流に乗って遠くまで飛ぶゲーム。風・ブレ・着地の失敗を廃止、テレマーク無条件成功。SPEC_v7.md）。package.json の version 0.7.0。プロジェクト名 `ski_jump`、slug は `ski-jump`（package.json の name、公開URL・リポジトリ名用）。このコミットが git の初回コミットで、タグ `v7` を付けた。**v1〜v6 は git 導入前の開発で、履歴は SPEC.md / SPEC_v2.md 〜 SPEC_v6.md が正本**（旧版の index.html は残していない）。GitHub リポジトリ chozo/ski-jump は作成・push 済み。2026-12-06 にゲーム一覧（https://game.chozo.net/info/ski-jump/）へ掲載するにあたり公開（public）にした
 - **主な経緯**：v1 試作 2D（SPEC.md）→ v2 3D背後カメラ（SPEC_v2.md）→ v3 気流帯＋風予報（SPEC_v3.md）→ v4 無操作≒K点の調整（SPEC_v4.md）→ v5 無限ループ地形（SPEC_v5.md）→ スキル準拠の整備（package.json / tests/pw.js / window.__game / favicon・OGP）→ v6 難易度の緩和とゾーン階段（SPEC_v6.md）→ v7 コンセプト再定義（SPEC_v7.md）
 - **決まった仕様・ユーザーの決定（変えないもの）**
   - 気流に乗って遠くまで飛ぶゲーム。判断は踏み切りのタイミングと飛行中の姿勢コントロールの 2 つ（v7、2026-12-06 のユーザー決定）
