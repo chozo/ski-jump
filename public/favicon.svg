@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- スキージャンプ、海を越えろ：V 字ジャンパー（赤い体・黄色い板）が海の上を飛ぶ。16px でも形が残るよう太い線だけで描く -->
+  <defs>
+    <clipPath id="r"><rect width="64" height="64" rx="14"/></clipPath>
+  </defs>
+  <g clip-path="url(#r)">
+    <rect width="64" height="64" fill="#2f7fd8"/>
+    <path d="M0 47 Q8 42 16 47 T32 47 T48 47 T64 47 V64 H0 Z" fill="#0b4a8c"/>
+    <path d="M0 52 Q8 47 16 52 T32 52 T48 52 T64 52" fill="none" stroke="#bdf3ff" stroke-width="3.5" stroke-linecap="round"/>
+  </g>
+  <g stroke-linecap="round" fill="none">
+    <path d="M13 41 L49 13" stroke="#ffd400" stroke-width="5"/>
+    <path d="M16 44 L57 28" stroke="#ffd400" stroke-width="5"/>
+    <path d="M23 37 L39 24" stroke="#e8322a" stroke-width="9"/>
+  </g>
+  <circle cx="44" cy="20" r="6" fill="#ffffff"/>
+</svg>

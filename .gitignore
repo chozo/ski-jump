@@ -1,0 +1,15 @@
+node_modules/
+dist/
+shots/
+tests/.*.log
+.DS_Store
+.env
+.env.*
+.wrangler/
+
+# このプロジェクトの生成物（npm run build / npm test / npm run test:screen で作り直せる）
+index.html
+tests/screenshots/
+tests/balance.json
+# 試作環境でのビルド作業ログ
+claude-build*.log

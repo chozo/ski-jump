@@ -1,0 +1,1419 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>スキージャンプ 風に乗って飛べ</title>
+<meta name="description" content="気流の帯に乗って、どこまでも飛べ。タイミングよく踏み切り、姿勢を操って気流に乗り続ける。8 つの地形が無限に続く空を飛ぶ 3D スキージャンプ。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="スキージャンプ 風に乗って飛べ">
+<meta property="og:description" content="気流の帯に乗って、どこまでも飛べ。タイミングよく踏み切り、姿勢を操って気流に乗り続ける。8 つの地形が無限に続く空を飛ぶ 3D スキージャンプ。">
+<meta property="og:image" content="public/ogp.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="public/favicon.svg">
+<link rel="icon" type="image/svg+xml" href="__FAVICON_DATA_URI__">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #0b1622; overflow: hidden; overscroll-behavior: none; }
+  body { display: flex; align-items: center; justify-content: center;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans CJK JP", "Noto Sans JP", "Yu Gothic", Meiryo, sans-serif;
+    color: #fff; user-select: none; -webkit-user-select: none; }
+  #app { position: relative; height: 100vh; height: 100dvh; width: min(100vw, calc(100dvh * 9 / 16)); aspect-ratio: 9 / 16; max-height: calc(100vw * 16 / 9);
+    overflow: hidden; touch-action: none; background: #9cc8ec; container-type: size; }
+  #cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .hide { display: none !important; }
+  button { font-family: inherit; color: inherit; border: 0; cursor: pointer; touch-action: none; }
+
+  /* ---- HUD ---- */
+  #hud { position: absolute; left: 0; right: 0; top: 0; padding: 2.2cqh 4cqw 0; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none;
+    text-shadow: 0 2px 4px rgba(0,0,0,.55); }
+  #dist { font-size: 7.2cqh; font-weight: 900; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  #dist small { font-size: .45em; margin-left: .15em; }
+  #alt { font-size: 1.9cqh; opacity: .95; margin-top: .4cqh; }
+  #zoneHud { display: inline-block; margin-top: .6cqh; padding: .3cqh 2cqw; border-radius: 1cqh; background: rgba(8,24,44,.55); font-size: 2.1cqh; font-weight: 800; white-space: nowrap; }
+  #zoneHud b { color: #ffe066; }
+
+  /* ---- バナー（画面上部 25% 以内） ---- */
+  #banner { position: absolute; left: 0; right: 0; top: 12cqh; height: 11cqh; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+  #banner span { display: inline-block; padding: 1.2cqh 5cqw; border-radius: 1.6cqh; font-size: 4.1cqh; font-weight: 900; white-space: nowrap;
+    background: linear-gradient(180deg, #ffde59, #ff9f1c); color: #3a1c00; box-shadow: 0 .6cqh 0 #b85d00, 0 1cqh 2cqh rgba(0,0,0,.35);
+    animation: pop 1.1s cubic-bezier(.2,1.4,.4,1) both; max-width: 94cqw; overflow: hidden; text-overflow: ellipsis; }
+  #banner span.bad { background: linear-gradient(180deg, #ff8a8a, #e23b3b); color: #fff; box-shadow: 0 .6cqh 0 #8b1212; }
+  #banner span.lap { background: linear-gradient(180deg, #8ff7ff, #2f9df0); color: #002a4a; box-shadow: 0 .6cqh 0 #0d5a9a; }
+  @keyframes pop { 0% { transform: scale(.3); opacity: 0; } 18% { transform: scale(1.08); opacity: 1; } 30% { transform: scale(1); } 82% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(.96) translateY(-1cqh); } }
+
+  /* ---- 汎用パネル ---- */
+  .panel { position: absolute; left: 5cqw; right: 5cqw; background: rgba(8,24,44,.78); border-radius: 2.4cqh; padding: 2.2cqh 5cqw; backdrop-filter: blur(4px);
+    box-shadow: 0 1cqh 3cqh rgba(0,0,0,.3); }
+  .big { display: block; width: 100%; padding: 2cqh 0; border-radius: 2cqh; font-size: 3.4cqh; font-weight: 900; letter-spacing: .08em;
+    background: linear-gradient(180deg, #ff6b4a, #e2321b); box-shadow: 0 .7cqh 0 #8f1a0a; }
+  .big:active { transform: translateY(.5cqh); box-shadow: 0 .2cqh 0 #8f1a0a; }
+  .sub { display: block; width: 100%; margin-top: 1.4cqh; padding: 1.3cqh 0; border-radius: 1.6cqh; font-size: 2.2cqh; font-weight: 700; background: rgba(255,255,255,.16); }
+
+  /* ---- タイトル ---- */
+  #title { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 7cqh;
+    background: linear-gradient(180deg, rgba(5,20,45,.5), rgba(5,20,45,0) 30%, rgba(5,20,45,0) 55%, rgba(5,20,45,.55)); }
+  #title h1 { margin: 0; font-size: 6.4cqh; line-height: 1.15; text-align: center; font-weight: 900; letter-spacing: .02em;
+    text-shadow: 0 .5cqh 0 #0b3d7a, 0 1cqh 2cqh rgba(0,0,0,.4); }
+  #title h1 em { display: block; font-style: normal; color: #ffe066; font-size: 1.12em; }
+  #title .tag { margin-top: 1.6cqh; padding: 0 4cqw; text-align: center; font-size: 2.1cqh; opacity: .95; text-shadow: 0 1px 3px rgba(0,0,0,.7); }
+  #title .panel { bottom: 4cqh; padding-top: 1.8cqh; }
+  #title ol { margin: 0 0 1.6cqh; padding-left: 1.2em; font-size: 1.85cqh; line-height: 1.5; }
+  #title ol b { color: #ffe066; }
+  #titleNote { font-size: 1.6cqh; opacity: .85; text-align: center; margin: -0.6cqh 0 1.4cqh; }
+  #titleBest { text-align: center; font-size: 1.9cqh; margin-top: 1.2cqh; opacity: .85; min-height: 1em; }
+
+  /* ---- 踏み切りゲージ ---- */
+  #inrun { position: absolute; left: 0; right: 0; bottom: 0; padding: 4cqh 0 5cqh; pointer-events: none; text-align: center; background: linear-gradient(180deg, rgba(6,20,40,0), rgba(6,20,40,.55) 35%, rgba(6,20,40,.7)); }
+  #tapMsg { font-size: 3.4cqh; font-weight: 900; text-shadow: 0 .4cqh 0 rgba(0,0,0,.4); margin-bottom: 1.4cqh; animation: blink .5s infinite alternate; }
+  @keyframes blink { from { opacity: 1; } to { opacity: .55; } }
+  #gauge { position: relative; margin: 0 6cqw; height: 5cqh; border-radius: 1.4cqh; background: rgba(8,24,44,.75); overflow: hidden; border: .3cqh solid rgba(255,255,255,.7); }
+  #gauge .z { position: absolute; top: 0; bottom: 0; }
+  #gMarker { position: absolute; top: -.3cqh; bottom: -.3cqh; width: 1cqh; margin-left: -.5cqh; background: #fff; box-shadow: 0 0 1cqh #fff; border-radius: .5cqh; }
+  #gaugeLbl { display: flex; justify-content: space-between; margin: .6cqh 6cqw 0; font-size: 1.6cqh; opacity: .9; text-shadow: 0 1px 2px #000; }
+  #grade { position: absolute; left: 0; right: 0; top: 27cqh; text-align: center; font-size: 6cqh; font-weight: 900; pointer-events: none; text-shadow: 0 .5cqh 0 rgba(0,0,0,.35);
+    animation: gradeAnim 1.3s ease-out both; }
+  @keyframes gradeAnim { 0% { transform: scale(2); opacity: 0; } 15% { transform: scale(1); opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-3cqh); } }
+
+  /* ---- 飛行操作 ---- */
+  #fly { position: absolute; left: 0; right: 0; bottom: 0; padding: 3cqh 3.5cqw 2.6cqh; pointer-events: none; background: linear-gradient(180deg, rgba(6,20,40,0), rgba(6,20,40,.5) 30%, rgba(6,20,40,.68)); }
+  #bandRow { display: flex; align-items: center; gap: 2.4cqw; margin-bottom: 1.4cqh; }
+  #bandInd { min-width: 30cqw; text-align: center; padding: .7cqh 2cqw; border-radius: 1.4cqh; font-size: 2.6cqh; font-weight: 900; white-space: nowrap;
+    background: #ff9f1c; color: #3a1c00; box-shadow: 0 .4cqh 0 rgba(0,0,0,.35); }
+  #bandInd.in { background: #3fe0c8; color: #00332c; }
+  #liftWrap { flex: 1; display: flex; align-items: center; gap: 1.6cqw; font-size: 1.8cqh; font-weight: 800; text-shadow: 0 1px 3px rgba(0,0,0,.8); }
+  #liftBar { flex: 1; height: 2.2cqh; background: rgba(8,24,44,.7); border-radius: 1.2cqh; overflow: hidden; border: .2cqh solid rgba(160,255,240,.85); }
+  #liftFill { height: 100%; width: 0; background: linear-gradient(90deg, #2bb6ff, #3fe0c8 60%, #d8fff6); }
+  #liftBar.charging { box-shadow: 0 0 1.4cqh #3fe0c8; }
+  #ctlRow { display: flex; align-items: stretch; gap: 2.5cqw; height: 14cqh; }
+  #leanCard { width: 26cqw; background: rgba(8,24,44,.75); border-radius: 1.6cqh; position: relative; pointer-events: none; }
+  #leanCv { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #landBtn { flex: 1; pointer-events: auto; border-radius: 2cqh; font-size: 4.2cqh; font-weight: 900; letter-spacing: .1em;
+    background: linear-gradient(180deg, #ffd24a, #f29e0c); color: #3a1c00; box-shadow: 0 .8cqh 0 #a35d00; }
+  #landBtn:active, #landBtn.on { transform: translateY(.6cqh); box-shadow: 0 .2cqh 0 #a35d00; }
+  #landBtn { font-size: 3.4cqh; letter-spacing: .04em; }
+  #landBtn small { display: block; font-size: 1.6cqh; letter-spacing: 0; font-weight: 700; }
+  #leanBtns { width: 21cqw; display: flex; flex-direction: column; gap: 1.2cqh; }
+  #leanBtns button { flex: 1; pointer-events: auto; border-radius: 1.6cqh; font-size: 2.1cqh; font-weight: 800; background: rgba(8,24,44,.78); border: .25cqh solid rgba(255,255,255,.6); line-height: 1.15; }
+  #leanBtns button.on { background: #2f86d6; }
+  #dragHint { text-align: center; font-size: 1.6cqh; opacity: .85; margin-bottom: .6cqh; text-shadow: 0 1px 3px #000; }
+
+  /* ---- 着地直後 ---- */
+  #landMsg { position: absolute; left: 0; right: 0; top: 27cqh; text-align: center; font-size: 6cqh; font-weight: 900; pointer-events: none; text-shadow: 0 .5cqh 0 rgba(0,0,0,.4);
+    animation: gradeAnim 2.2s ease-out both; }
+
+  /* ---- 結果 ---- */
+  #result { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(4,14,30,.55), rgba(4,14,30,.25) 70%, rgba(4,14,30,0)); }
+  #result .panel { top: 7cqh; text-align: center; padding-top: 2.4cqh; }
+  #rHead { font-size: 2.4cqh; font-weight: 800; }
+  #rHead.ok { color: #7dffa8; }
+  #rDist { font-size: 9cqh; font-weight: 900; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  #rDist small { font-size: .38em; }
+  #rWhere { font-size: 2.3cqh; margin-bottom: 1.4cqh; }
+  #rMile { font-size: 2.3cqh; font-weight: 800; color: #ffe066; margin-bottom: 1.6cqh; min-height: 1.3em; }
+  #rTable { width: 100%; font-size: 1.95cqh; border-collapse: collapse; margin-bottom: 1.4cqh; }
+  #rTable td { padding: .55cqh 0; border-bottom: 1px solid rgba(255,255,255,.12); }
+  #rTable td:first-child { text-align: left; opacity: .8; } #rTable td:last-child { text-align: right; font-weight: 700; }
+  #rBest { font-size: 2.1cqh; margin-bottom: 2cqh; }
+  #rBest .new { display: inline-block; margin-left: .5em; padding: .2cqh 1.2cqw; border-radius: .6cqh; background: #ff3b6b; font-weight: 900; animation: blink .4s infinite alternate; }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="cv"></canvas>
+
+  <div id="hud" class="hide">
+    <div><div id="dist">0.0<small>m</small></div><div id="alt"></div><div id="zoneHud"><b>1周目</b>・競技場</div></div>
+  </div>
+  <div id="banner"></div>
+
+  <div id="title">
+    <h1>スキージャンプ <em>風に乗って飛べ</em></h1>
+    <div class="tag">踏み切って、気流に乗って、どこまでも。</div>
+    <div class="panel">
+      <ol>
+        <li><b>踏み切りのタイミング</b>：台の端でタップ！ ぴったりなら初速が伸びる。</li>
+        <li><b>姿勢コントロール</b>：空の<b>気流の帯</b>に乗り続けろ！ 上下ドラッグか▲▼で機首を上げ下げ。帯の中で気流ゲージが溜まり、ぐんぐん伸びる。</li>
+      </ol>
+      <div id="titleNote">降りたくなったら「着地」。いつでもテレマークで決まる！</div>
+      <button class="big" id="startBtn">はじめる</button>
+      <div id="titleBest"></div>
+    </div>
+  </div>
+
+  <div id="inrun" class="hide">
+    <div id="tapMsg">台の端でタップ！</div>
+    <div id="gauge"><div id="gMarker"></div></div>
+    <div id="gaugeLbl"><span>助走</span><span>踏切台の端 ▶</span></div>
+  </div>
+
+  <div id="fly" class="hide">
+    <div id="dragHint">上ドラッグ＝フレア（機首上げ）／下ドラッグ＝ダイブ</div>
+    <div id="bandRow"><div id="bandInd">帯の中！</div><div id="liftWrap"><span>気流</span><div id="liftBar"><div id="liftFill"></div></div></div></div>
+    <div id="ctlRow">
+      <div id="leanCard"><canvas id="leanCv"></canvas></div>
+      <button id="landBtn">着地<small>テレマークで降りる</small></button>
+      <div id="leanBtns"><button id="upBtn">▲ フレア<br><small>機首上げ</small></button><button id="downBtn">▼ ダイブ</button></div>
+    </div>
+  </div>
+
+  <div id="result" class="hide">
+    <div class="panel">
+      <div id="rHead"></div>
+      <div id="rDist">0<small> m</small></div>
+      <div id="rWhere"></div>
+      <div id="rMile"></div>
+      <table id="rTable"></table>
+      <div id="rBest"></div>
+      <button class="big" id="retryBtn">もう一度</button>
+      <button class="sub" id="toTitleBtn">タイトルへ</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/*__THREE__*/
+</script>
+<script>
+/*__LOGIC__*/
+</script>
+<script>
+(function () {
+  'use strict';
+  var L = window.SkiLogic;
+  var Q = new URLSearchParams(location.search);
+  var DEBUG = Q.has('debug');
+  var seed = Q.has('seed') ? (+Q.get('seed') || 1) : ((Date.now() ^ (Math.random() * 1e9)) >>> 0);
+  var G = L.createGame(seed);
+  var BEST_KEY = 'skiJumpSeaBest';
+  try { G.best = +localStorage.getItem(BEST_KEY) || 0; } catch (e) { G.best = 0; }
+
+  var $ = function (id) { return document.getElementById(id); };
+  var app = $('app'), cv = $('cv');
+  var W = 360, H = 640, DPR = 1;
+  var FONT = '-apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans CJK JP", "Noto Sans JP", "Yu Gothic", Meiryo, sans-serif';
+
+  // =================== Three.js：レンダラ・シーン ===================
+  // 座標系：飛行方向 = −Z（距離 d → z = −d）、高さ = Y（logic の h と同じ m、基準面 0）、横 = X（u）。1 単位 = 1 m。
+  var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: DEBUG, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  var scene = new THREE.Scene();
+  var FOG_COL = 0xcfe2f2;
+  scene.fog = new THREE.Fog(FOG_COL, 170, 1250);
+  scene.background = (function () {
+    var c = document.createElement('canvas'); c.width = 4; c.height = 256;
+    var x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 256);
+    g.addColorStop(0, '#3a7fd4'); g.addColorStop(0.42, '#86b9ea'); g.addColorStop(0.56, '#cfe2f2'); g.addColorStop(1, '#cfe2f2');
+    x.fillStyle = g; x.fillRect(0, 0, 4, 256);
+    var t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })();
+  scene.add(new THREE.HemisphereLight(0xe6f2ff, 0x8d9a86, 1.5));
+  var sun = new THREE.DirectionalLight(0xfff4e2, 1.7); sun.position.set(-0.45, 1, 0.75); scene.add(sun);
+  var camera = new THREE.PerspectiveCamera(60, 9 / 16, 0.3, 4200);
+  scene.add(camera);   // 風の筋をカメラの子にするため
+
+  function resize() {
+    var r = app.getBoundingClientRect();
+    DPR = Math.min(2, window.devicePixelRatio || 1); W = Math.max(1, r.width); H = Math.max(1, r.height);
+    renderer.setSize(W, H, false);
+    camera.aspect = W / H; camera.updateProjectionMatrix();
+    var lc = $('leanCv'), lr = lc.getBoundingClientRect();
+    lc.width = Math.max(1, Math.round(lr.width * DPR)); lc.height = Math.max(1, Math.round(lr.height * DPR));
+  }
+  window.addEventListener('resize', resize);
+
+  // ---------- 共通ヘルパ ----------
+  var V = function (x, y, z) { return new THREE.Vector3(x, y, z); };
+  function smooth(a, b, x) { var t = L.clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
+  function lam(color, extra) { var o = { color: color, flatShading: true }; if (extra) for (var k in extra) o[k] = extra[k]; return new THREE.MeshLambertMaterial(o); }
+  function boxMesh(w, h, d, mat) { return new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); }
+  function hsh(n) { return L.hash(n); }
+  var tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpS = new THREE.Vector3(), tmpP = new THREE.Vector3(), tmpE = new THREE.Euler(), tmpC = new THREE.Color();
+  // インスタンス（1 ドローコールで多数）。items: [{x,y,z, sx,sy,sz, ry, color}]
+  function instanced(geo, mat, items) {
+    var m = new THREE.InstancedMesh(geo, mat, items.length);
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      tmpE.set(it.rx || 0, it.ry || 0, 0); tmpQ.setFromEuler(tmpE);
+      tmpP.set(it.x, it.y, it.z); tmpS.set(it.sx || 1, it.sy || 1, it.sz || 1);
+      tmpM.compose(tmpP, tmpQ, tmpS); m.setMatrixAt(i, tmpM);
+      if (it.color != null) m.setColorAt(i, tmpC.setHex(it.color));
+    }
+    m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    m.computeBoundingSphere();
+    scene.add(m); return m;
+  }
+  // 文字看板（CanvasTexture。システムフォントのみ）
+  function label(text, bg, fg, w, h, border) {
+    var c = document.createElement('canvas'); c.width = 512; c.height = Math.max(64, Math.round(512 * h / w));
+    var x = c.getContext('2d'); x.fillStyle = bg; x.fillRect(0, 0, c.width, c.height);
+    if (border) { x.strokeStyle = border; x.lineWidth = 16; x.strokeRect(8, 8, c.width - 16, c.height - 16); }
+    var fs = c.height * 0.6; x.font = '900 ' + fs + 'px ' + FONT;
+    var mw = x.measureText(text).width; if (mw > c.width * 0.86) { fs *= c.width * 0.86 / mw; x.font = '900 ' + fs + 'px ' + FONT; }
+    x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, c.width / 2, c.height * 0.54);
+    var t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide }));
+  }
+
+  // =================== 地形（logic の ground() と一致させる） ===================
+  // 競技場（d < 300）は v4 と同じ静的メッシュ。300m 以降は 50m ごとのチャンクをプール（使い回し）して無限に続ける。
+  // 飛行ライン中央帯（|u| <= CW）は logic の着地判定と同じ高さ。建物・木はメッシュの上面が ground() と一致する。
+  var CW = 30;
+  function legacyCenterH(d) {
+    if (d < 0) return 108 + Math.min(-d, 320) * 0.34;   // 助走路の下の山肌
+    if (d < 200) return L.ground(d);                      // ランディングバーン＋ブレーキングトラック
+    return 18;                                            // 客席・スタジアムの下（建物で覆う）
+  }
+  function legacyBaseSide(d) {
+    if (d < 170) return legacyCenterH(d);
+    return 18 - 10 * smooth(195, 330, d);
+  }
+  function legacySideH(d, u) {
+    var a = Math.abs(u), h = legacyBaseSide(d);
+    var wall = d < 170 ? 1 : 1 - smooth(170, 330, d);
+    h += Math.min(240, wall * Math.max(0, a - CW - 10) * 0.36);                             // ジャンプ台の谷の両側の山
+    h += (1.7 * Math.sin(d * 0.045 + u * 0.06) + 1.2 * Math.sin(d * 0.1 - u * 0.045)) * smooth(CW, CW + 40, a);
+    return h;
+  }
+  // ゾーンごとの地形パラメータ（地面の高さ・起伏・遠くの丘・色）
+  var ZP = {
+    stadium: { base: 8, roll: 2, hills: 30, col: [0.46, 0.68, 0.36] },
+    town:    { base: 4, roll: 1.2, hills: 30, col: [0.46, 0.66, 0.36] },
+    grass:   { base: 6, roll: 4, hills: 45, col: [0.47, 0.78, 0.32] },
+    metro:   { base: 3, roll: 0.4, hills: 20, col: [0.42, 0.44, 0.47] },
+    forest:  { base: 4, roll: 3, hills: 55, col: [0.2, 0.42, 0.22] },
+    desert:  { base: 4, roll: 7, hills: 35, col: [0.92, 0.79, 0.52] },
+    village: { base: 3, roll: 2, hills: 40, col: [0.55, 0.72, 0.32] },
+    snow:    { base: 6, roll: 5, hills: 60, col: [0.94, 0.96, 1.0] },
+    lava:    { base: 2, roll: 4, hills: 50, col: [0.13, 0.11, 0.11] }
+  };
+  function zoneParams(d) {   // ゾーン境界の ±25m でなめらかに混ぜる（地面の起伏だけ。中央帯は ground() どおり）
+    var z = L.zoneInfo(d), p = ZP[z.kind], t, o;
+    if (z.n >= 0 && d > z.to - 25) { o = ZP[L.zoneInfo(z.to + 1).kind]; t = smooth(z.to - 25, z.to + 25, d) ; }
+    else if (z.n >= 0 && d < z.from + 25) { o = ZP[L.zoneInfo(z.from - 1).kind]; t = 1 - smooth(z.from - 25, z.from + 25, d); }
+    if (!o || o === p) return p;
+    return { base: p.base + (o.base - p.base) * t, roll: p.roll + (o.roll - p.roll) * t, hills: p.hills + (o.hills - p.hills) * t };
+  }
+  function endlessCenterH(d) {
+    var c = L.cellAt(d);
+    return c ? c.base : L.zoneFloor(d, L.zoneInfo(d).kind);
+  }
+  function endlessSideH(d, u) {
+    var a = Math.abs(u), p = zoneParams(d);
+    var h = p.base + p.roll * (0.6 * Math.sin(d * 0.031 + u * 0.05) + 0.4 * Math.sin(d * 0.077 - u * 0.033)) * smooth(CW, CW + 40, a);
+    h += p.hills * smooth(160, 520, a) * (0.55 + 0.45 * Math.sin(d * 0.0045 + u * 0.004));
+    return h;
+  }
+  function centerH(d) { return d < L.STADIUM_END ? legacyCenterH(d) : endlessCenterH(d); }
+  function terrainH(d, u) {
+    var t = smooth(CW, CW + 22, Math.abs(u)), side;
+    if (d < L.STADIUM_END) side = legacySideH(d, u);
+    else { var k = smooth(L.STADIUM_END, 380, d); side = k >= 1 ? endlessSideH(d, u) : legacySideH(d, u) * (1 - k) + endlessSideH(d, u) * k; }
+    return t <= 0 ? centerH(d) : centerH(d) * (1 - t) + side * t;
+  }
+  function terrainColor(d, u, h) {
+    var a = Math.abs(u), n = hsh(Math.round(d * 0.3) * 13 + Math.round(u * 0.2)) * 0.06;
+    if (d < L.STADIUM_END) {
+      if (d < 205 || (d < 330 && h > 22) || h > 95) return [0.93 - n, 0.96 - n, 1.0 - n * 0.5];              // 雪
+      if (h > 60) return [0.62 - n, 0.7 - n, 0.58 - n];
+      return [0.46 - n, 0.68 - n, 0.36 - n];
+    }
+    var k = L.zoneInfo(d).kind, c = ZP[k].col;
+    if (k === 'town' && a < 140) return [0.64 - n, 0.65 - n, 0.64 - n];                                      // 街の舗装
+    if (k === 'metro' && a < 260) return [0.36 - n, 0.37 - n, 0.4 - n];                                      // 大都会のアスファルト
+    if (k === 'village' && a > 12 && a < 300) {                                                              // 畑の縞
+      var st = (Math.floor(d / 22) + Math.floor(u / 30)) & 1;
+      return st ? [0.8 - n, 0.7 - n, 0.36 - n] : [0.5 - n, 0.7 - n, 0.28 - n];
+    }
+    if (k === 'lava') {                                                                                     // 黒い地面に光る亀裂
+      var cr = Math.abs(Math.sin(d * 0.06 + 2.5 * Math.sin(u * 0.045) + hsh(Math.floor(u / 40)) * 3));
+      if (cr < 0.12) return [1.0, 0.42 + n, 0.08];
+      return [c[0] + n, c[1] + n * 0.8, c[2] + n * 0.6];
+    }
+    if (k === 'desert') return [c[0] - n, c[1] - n, c[2] - n];
+    if (k === 'snow') return [c[0] - n * 0.6, c[1] - n * 0.6, c[2] - n * 0.2];
+    if (h > 40 && k !== 'snow') return [c[0] * 0.9 + 0.06 - n, c[1] * 0.9 + 0.04 - n, c[2] * 0.9 + 0.05 - n];
+    return [c[0] - n, c[1] - n, c[2] - n];
+  }
+  var U_COLS = (function () { var U = [0, 12, 24, 30, 38, 50, 66, 90, 120, 160, 210, 280, 370, 480, 600, 720]; return U.slice(1).reverse().map(function (v) { return -v; }).concat(U); })();
+  var terrainMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });
+  function fillGrid(D, pos, col) {
+    var nu = U_COLS.length;
+    for (var i = 0; i < D.length; i++) for (var j = 0; j < nu; j++) {
+      var k = (i * nu + j) * 3, u = U_COLS[j], h = terrainH(D[i], u);
+      pos[k] = u; pos[k + 1] = h; pos[k + 2] = -D[i];
+      var c = terrainColor(D[i], u, h); col[k] = c[0] * c[0]; col[k + 1] = c[1] * c[1]; col[k + 2] = c[2] * c[2];   // sRGB→ほぼ linear
+    }
+  }
+  function gridIndex(nd) {
+    var nu = U_COLS.length, idx = [];
+    for (var i = 0; i < nd - 1; i++) for (var j = 0; j < nu - 1; j++) { var a0 = i * nu + j, a1 = a0 + 1, b0 = a0 + nu, b1 = b0 + 1; idx.push(a0, b0, a1, a1, b0, b1); }
+    return idx;
+  }
+  (function buildStartTerrain() {   // 競技場（−420〜300m）
+    var D = [], d, breaks = [170, 200];
+    for (d = -420; d < 0; d += 6) D.push(d);
+    for (d = 0; d < 200; d += 2) D.push(d);
+    for (d = 200; d <= L.STADIUM_END; d += 5) D.push(d);
+    breaks.forEach(function (b) { D.push(b - 0.05); D.push(b); });
+    D = D.filter(function (v, i, a) { return a.indexOf(v) === i; }).sort(function (a, b) { return a - b; });
+    var n = U_COLS.length * D.length, pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
+    fillGrid(D, pos, col);
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setIndex(gridIndex(D.length));
+    geo.computeBoundingSphere();
+    scene.add(new THREE.Mesh(geo, terrainMat));
+    var base = new THREE.Mesh(new THREE.PlaneGeometry(7000, 1300), lam(0x86a874));   // 助走路の後ろの外周（霧の中）
+    base.rotation.x = -Math.PI / 2; base.position.set(0, 1.0, 650 + 420); scene.add(base);
+  })();
+
+  // =================== ジャンプ台（インラン＋踏切台） ===================
+  var INRUN = [[-135, 196], [-70, 152], [-22, 121], [0, 120]];   // (x = 距離, h)。v1 と同じ曲線
+  function bez(u) {
+    var a = INRUN, v = 1 - u;
+    return { x: v * v * v * a[0][0] + 3 * v * v * u * a[1][0] + 3 * v * u * u * a[2][0] + u * u * u * a[3][0],
+      h: v * v * v * a[0][1] + 3 * v * v * u * a[1][1] + 3 * v * u * u * a[2][1] + u * u * u * a[3][1] };
+  }
+  function inrunPoint(t) {
+    var p = L.inrunPos(t);
+    if (p <= 1) { var q = bez(p), q2 = bez(Math.min(1, p + 0.01)), q1 = bez(Math.max(0, p - 0.01)); return { x: q.x, h: q.h, ang: Math.atan2(q2.h - q1.h, q2.x - q1.x) }; }
+    return { x: (p - 1) * 135, h: 120, ang: 0 };   // 端を過ぎた（自動踏み切りまで）
+  }
+  (function buildJump() {
+    var N = 48, HW = 1.7, TH = 1.1, deck = [], track = [];
+    function quad(arr, a, b, c, d) { arr.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z, c.x, c.y, c.z, b.x, b.y, b.z, d.x, d.y, d.z); }
+    for (var i = 0; i < N; i++) {
+      var p0 = bez(i / N), p1 = bez((i + 1) / N);
+      var z0 = -p0.x, z1 = -p1.x, y0 = p0.h, y1 = p1.h;
+      quad(deck, V(-HW, y0, z0), V(HW, y0, z0), V(-HW, y1, z1), V(HW, y1, z1));                 // 上面
+      quad(deck, V(-HW, y0 + 0.5, z0), V(-HW, y0 - TH, z0), V(-HW, y1 + 0.5, z1), V(-HW, y1 - TH, z1));   // 側壁
+      quad(deck, V(HW, y0 + 0.5, z0), V(HW, y0 - TH, z0), V(HW, y1 + 0.5, z1), V(HW, y1 - TH, z1));
+      quad(deck, V(-HW, y0 - TH, z0), V(HW, y0 - TH, z0), V(-HW, y1 - TH, z1), V(HW, y1 - TH, z1));       // 底
+      [-0.14, 0.14].forEach(function (x) { quad(track, V(x - 0.07, y0 + 0.02, z0), V(x + 0.07, y0 + 0.02, z0), V(x - 0.07, y1 + 0.02, z1), V(x + 0.07, y1 + 0.02, z1)); });
+    }
+    var dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.Float32BufferAttribute(deck, 3));
+    scene.add(new THREE.Mesh(dg, lam(0xeef3f8, { side: THREE.DoubleSide })));
+    var tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute(track, 3));
+    scene.add(new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ color: 0x2f6fb8, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 })));
+    // 支柱
+    var legs = [], bg = new THREE.BoxGeometry(1, 1, 1); bg.translate(0, 0.5, 0);
+    for (var k = 0.02; k < 0.9; k += 0.075) {
+      var q = bez(k), gy = centerH(q.x), top = q.h - TH;
+      if (top - gy < 0.5) continue;
+      [-1, 1].forEach(function (s) { legs.push({ x: s * (HW + 0.2), y: gy, z: -q.x, sx: 0.5, sy: top - gy, sz: 0.5, color: 0x55657a }); });
+      legs.push({ x: 0, y: top - 0.6, z: -q.x, sx: HW * 2 + 0.9, sy: 0.4, sz: 0.4, color: 0x55657a });
+    }
+    instanced(bg, lam(0xffffff), legs);
+    // 踏切台の先端ブロックと赤いライン
+    var tb = boxMesh(HW * 2 + 0.6, 7.6, 14, lam(0xb8c4d2)); tb.position.set(0, 119.0 - TH - 3.8 + 0.1, 7); scene.add(tb);
+    var edge = boxMesh(HW * 2 + 0.2, 0.08, 0.5, new THREE.MeshBasicMaterial({ color: 0xe23b3b })); edge.position.set(0, 120.03, 0.25); scene.add(edge);
+    // スタートバー（座る位置）
+    var s0 = bez(0);
+    var bar = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, HW * 2, 6), lam(0xd0d6dc)); bar.rotation.z = Math.PI / 2; bar.position.set(0, s0.h + 0.55, -s0.x + 0.15); scene.add(bar);
+  })();
+
+  // ---------- ランディングバーン：K 点・ヒルサイズのライン、距離マーク、フェンス ----------
+  (function buildHill() {
+    function strip(arr, d0, d1, u0, u1, off) {
+      var y00 = L.ground(d0) + off, y01 = L.ground(d1) + off;
+      arr.push(u0, y00, -d0, u1, y00, -d0, u0, y01, -d1, u0, y01, -d1, u1, y00, -d0, u1, y01, -d1);
+    }
+    function lineMesh(arr, color) {
+      var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+      scene.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: color, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })));
+    }
+    var k = [], hs = [], marks = [];
+    strip(k, 99.2, 100.8, -27, 27, 0.06); strip(hs, 139.2, 140.8, -27, 27, 0.06);
+    for (var d = 20; d <= 190; d += 10) if (d !== 100 && d !== 140) { strip(marks, d - 0.3, d + 0.3, -27, -21, 0.05); strip(marks, d - 0.3, d + 0.3, 21, 27, 0.05); }
+    lineMesh(k, 0xe23b3b); lineMesh(hs, 0x2a6fdb); lineMesh(marks, 0x6f8fb8);
+    // 両側のフェンス（広告板）
+    var fence = [];
+    for (d = 0; d < 200; d += 2) [-28, 28].forEach(function (u) {
+      var y0 = L.ground(d), y1 = L.ground(d + 2);
+      fence.push(u, y0, -d, u, y0 + 1.4, -d, u, y1, -d - 2, u, y1, -d - 2, u, y0 + 1.4, -d, u, y1 + 1.4, -d - 2);
+    });
+    var fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(fence, 3));
+    scene.add(new THREE.Mesh(fg, lam(0x1f5fbf, { side: THREE.DoubleSide })));
+    // K / HS の看板
+    [[100, 'K 100m', '#e23b3b'], [140, 'HS 140m', '#2a6fdb']].forEach(function (b) {
+      [-1, 1].forEach(function (s) {
+        var m = label(b[1], b[2], '#ffffff', 12, 4.2); m.position.set(s * 36, L.ground(b[0]) + 4.5, -b[0]); m.rotation.x = -0.35; scene.add(m);
+        var p = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 4, 5), lam(0x444444)); p.position.set(s * 36, L.ground(b[0]) + 1.4, -b[0]); scene.add(p);
+      });
+    });
+    // 審判塔
+    var tw = boxMesh(9, 22, 12, lam(0xd9dee6)); tw.position.set(-46, terrainH(70, -46) + 9, -70); scene.add(tw);
+    var tg = boxMesh(9.6, 3.2, 12.6, lam(0x355a86)); tg.position.set(-46, terrainH(70, -46) + 18.5, -70); scene.add(tg);
+  })();
+
+  // ---------- 客席・スタジアム（上面は ground() と一致：客席 18→36、屋根 40） ----------
+  (function buildStadium() {
+    var HWs = 62;
+    function prism(points, color) {   // (d, y) の多角形を横方向（±HWs）に押し出す
+      var sh = new THREE.Shape(); sh.moveTo(points[0][0], points[0][1]);
+      for (var i = 1; i < points.length; i++) sh.lineTo(points[i][0], points[i][1]);
+      var g = new THREE.ExtrudeGeometry(sh, { depth: HWs * 2, bevelEnabled: false });
+      g.rotateY(Math.PI / 2); g.translate(-HWs, 0, 0);
+      var m = new THREE.Mesh(g, lam(color)); scene.add(m); return m;
+    }
+    // ExtrudeGeometry の shape x を d として rotateY(π/2) すると z = −d になる
+    prism([[200, 6], [245, 6], [245, 36], [200, 18]], 0x8a94a3);           // 客席のスロープ
+    prism([[245, 6], [300, 6], [300, 39.4], [245, 39.4]], 0x6d7888);       // スタジアム本体
+    var roof = boxMesh(HWs * 2 + 2, 0.6, 56, lam(0x39424f)); roof.position.set(0, 39.7, -272.5); scene.add(roof);
+    var stripe = boxMesh(HWs * 2 + 2.2, 1.4, 0.6, lam(0xe23b3b)); stripe.position.set(0, 38.6, -245); scene.add(stripe);
+    // 観客（客席の傾斜の上）
+    var fans = [], cols = [0xff5a5a, 0xffd23a, 0x3aa0ff, 0xffffff, 0x5ad16b, 0xff8fd0];
+    for (var d = 202; d < 244; d += 2.4) for (var u = -HWs + 1.5; u < HWs - 1; u += 2.1) {
+      if (hsh(d * 7 + u) < 0.18 || Math.abs(u) < 3.5) continue;   // 飛行ライン上は通路（着地・転倒したジャンパーが観客に隠れないように）
+      fans.push({ x: u + (hsh(d + u * 3) - 0.5) * 0.6, y: L.ground(d) + 0.45, z: -d, sx: 0.7, sy: 0.9, sz: 0.5, color: cols[Math.floor(hsh(d * 3 + u) * cols.length)] });
+    }
+    instanced(new THREE.BoxGeometry(1, 1, 1), lam(0xffffff), fans);
+    // 照明塔
+    [[-66, 205], [66, 205], [-66, 297], [66, 297]].forEach(function (p) {
+      var gy = p[1] < 250 ? 8 : 8, pole = boxMesh(1.0, 70 - gy, 1.0, lam(0x3a4048)); pole.position.set(p[0], gy + (70 - gy) / 2, -p[1]); scene.add(pole);
+      var lamp = boxMesh(7, 3, 1.2, new THREE.MeshBasicMaterial({ color: 0xfff3b0 })); lamp.position.set(p[0], 70, -p[1]); scene.add(lamp);
+    });
+    var sign = label('STADIUM', '#1d2a3c', '#ffde59', 46, 9, '#ffde59'); sign.position.set(0, 46, -252); scene.add(sign);
+  })();
+
+  // ---------- 競技場まわりの木・助走路の後ろの山 ----------
+  (function buildStartScenery() {
+    var trees = [], i, d, u;
+    for (i = 0; i < 170; i++) {
+      d = -150 + hsh(i + 1) * 420; u = (hsh(i + 2) < 0.5 ? -1 : 1) * (36 + hsh(i + 3) * 190);
+      if (d > 190 && Math.abs(u) < 72) continue;
+      if (d > 285) continue;
+      if (Math.abs(u + 46) < 9 && Math.abs(d - 70) < 10) continue;
+      trees.push({ x: u, y: terrainH(d, u) - 0.5, z: -d, sx: 2.4, sy: 6 + hsh(i + 4) * 6, sz: 2.4, color: 0x2f6b4c });
+    }
+    var tg = new THREE.ConeGeometry(1, 1, 6); tg.translate(0, 0.5, 0);
+    instanced(tg, lam(0xffffff), trees);
+    instanced(tg, lam(0xffffff), [{ x: 0, y: 0, z: 760, sx: 420, sy: 330, sz: 300, color: 0xb6c6d6 }]);
+  })();
+
+  // =================== 無限に続く世界（プール＝使い回し） ===================
+  // 300m 以降を 50m のチャンクに分け、NCH 個のスロットを使い回す。各スロットは
+  //  ・地形メッシュ 1 枚（頂点配列を書き換えるだけ。ジオメトリは起動時に作った NCH 個のまま）
+  //  ・各インスタンスメッシュ（壁・屋根・木・サボテン・岩・溶岩だまり）の固定の区画（スロットごとに CAP 個）
+  // を持つ。ジャンパーが進むと後ろのスロットが前のチャンクに作り直される。描画コール・三角形数・メモリは距離に依存しない。
+  var winTex = (function () {
+    var c = document.createElement('canvas'); c.width = 64; c.height = 64; var x = c.getContext('2d');
+    x.fillStyle = '#ffffff'; x.fillRect(0, 0, 64, 64); x.fillStyle = '#6f88a8';
+    for (var i = 0; i < 3; i++) for (var j = 0; j < 3; j++) x.fillRect(6 + i * 20, 8 + j * 20, 11, 11);
+    var t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })();
+  var CH = 50, NCH = 28, CH_ROWS = 11, BEHIND = 100;
+  var CAP = { wall: 48, roof: 32, tree: 130, cactus: 30, rock: 12, lava: 10 };
+  var unitBox = new THREE.BoxGeometry(1, 1, 1); unitBox.translate(0, 0.5, 0);
+  var coneG = new THREE.ConeGeometry(1, 1, 6); coneG.translate(0, 0.5, 0);
+  var lavaG = new THREE.CylinderGeometry(1, 1, 0.3, 10); lavaG.translate(0, 0.15, 0);
+  var IM = {
+    wall: new THREE.InstancedMesh(unitBox, lam(0xffffff, { map: winTex }), CAP.wall * NCH),
+    roof: new THREE.InstancedMesh(unitBox, lam(0xffffff), CAP.roof * NCH),
+    tree: new THREE.InstancedMesh(coneG, lam(0xffffff), CAP.tree * NCH),
+    cactus: new THREE.InstancedMesh(unitBox, lam(0xffffff), CAP.cactus * NCH),
+    rock: new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), lam(0xffffff), CAP.rock * NCH),
+    lava: new THREE.InstancedMesh(lavaG, new THREE.MeshBasicMaterial({ color: 0xffffff }), CAP.lava * NCH)   // 照明に関係なく明るい＝発光して見える
+  };
+  var ZERO_M = new THREE.Matrix4().makeScale(0, 0, 0);
+  Object.keys(IM).forEach(function (k) {
+    var m = IM[k]; m.frustumCulled = false;
+    for (var i = 0; i < m.count; i++) { m.setMatrixAt(i, ZERO_M); m.setColorAt(i, tmpC.setHex(0xffffff)); }
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m);
+  });
+  function putInst(m, i, x, y, z, sx, sy, sz, ry, color) {
+    tmpE.set(0, ry || 0, 0); tmpQ.setFromEuler(tmpE); tmpP.set(x, y, z); tmpS.set(sx, sy, sz);
+    tmpM.compose(tmpP, tmpQ, tmpS); m.setMatrixAt(i, tmpM); m.setColorAt(i, tmpC.setHex(color));
+  }
+  var slots = [];
+  for (var si0 = 0; si0 < NCH; si0++) {
+    var n0 = U_COLS.length * CH_ROWS, g0 = new THREE.BufferGeometry();
+    g0.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n0 * 3), 3));
+    g0.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n0 * 3), 3));
+    g0.setIndex(gridIndex(CH_ROWS));
+    var mesh0 = new THREE.Mesh(g0, terrainMat); mesh0.visible = false; scene.add(mesh0);
+    slots.push({ c: -1, mesh: mesh0, used: {} });
+  }
+  var poolStats = { rebuilds: 0 };
+  var WALL_C = [0xf2e6d0, 0xe9d3b5, 0xdfe7ee, 0xf5d8d0, 0xd8e8d0], ROOF_C = [0xc0392b, 0x2c6ea8, 0x4c6b3a, 0x7a4b9a, 0xc76b1e, 0x555b66];
+  var TOWER_C = [0xb8c6d8, 0x8fa3bd, 0xd0d6de, 0x7d8ea6, 0xa9b8c9, 0x9aa7b4];
+  function buildChunk(slot, c) {
+    var s = slots.indexOf(slot), d0 = L.STADIUM_END + c * CH, d1 = d0 + CH, D = [];
+    for (var r = 0; r < CH_ROWS; r++) D.push(d0 + r * CH / (CH_ROWS - 1));
+    var g = slot.mesh.geometry;
+    fillGrid(D, g.attributes.position.array, g.attributes.color.array);
+    g.attributes.position.needsUpdate = true; g.attributes.color.needsUpdate = true; g.computeBoundingSphere();
+    slot.mesh.visible = true; slot.c = c; poolStats.rebuilds++;
+    var cnt = { wall: 0, roof: 0, tree: 0, cactus: 0, rock: 0, lava: 0 };
+    function add(kind, x, y, z, sx, sy, sz, ry, color) {
+      if (cnt[kind] >= CAP[kind]) return false;
+      putInst(IM[kind], s * CAP[kind] + cnt[kind], x, y, z, sx, sy, sz, ry, color); cnt[kind]++; return true;
+    }
+    function house(u, da, db, base, top, w, k, roofCol) {
+      add('wall', u, base, -(da + db) / 2, w, Math.max(0.5, top - 0.6 - base), db - da, 0, WALL_C[k % WALL_C.length]);
+      add('roof', u, top - 0.6, -(da + db) / 2, w + 0.6, 0.6, db - da + 0.6, 0, roofCol != null ? roofCol : ROOF_C[Math.floor(hsh(k + 5) * ROOF_C.length)]);
+    }
+    // ---- 飛行ライン上（logic.cellAt と同じ区画。上面 = ground()） ----
+    var x = d0, guard = 0;
+    while (x < d1 && guard++ < 40) {
+      var cell = L.cellAt(x);
+      if (!cell) { var zi = L.zoneInfo(x); x = Math.min(d1, zi.to); continue; }
+      if (cell.x0 >= d0 - 1e-6) {   // 区画はその始まりがあるチャンクが描く
+        var key = cell.i * 7 + c * 131;
+        if (cell.type === 'house' && cell.kind === 'town') house(0, cell.s0, cell.s1, cell.base, cell.top, 26, key);
+        else if (cell.type === 'house') house(0, cell.s0, cell.s1, cell.base, cell.top, 14, key, 0x9a5b32);
+        else if (cell.type === 'tower') {
+          add('wall', 0, cell.base, -(cell.s0 + cell.s1) / 2, 30, cell.top - 0.8 - cell.base, cell.s1 - cell.s0, 0, TOWER_C[key % TOWER_C.length]);
+          add('roof', 0, cell.top - 0.8, -(cell.s0 + cell.s1) / 2, 30.4, 0.8, cell.s1 - cell.s0 + 0.4, 0, 0x3b4250);
+        } else if (cell.type === 'tree') add('tree', 0, cell.base - 0.3, -(cell.x0 + cell.x1) / 2, 4.6, cell.top - cell.base + 0.3, 4.6, hsh(key) * 3, 0x24603a);
+      }
+      x = cell.x1;
+    }
+    // ---- 両側の景色（ゾーンごと。チャンク番号から決定的） ----
+    var zk = L.zoneInfo(d0 + 1).kind, i, u, d, h, q = c * 977;
+    function rnd(k) { return hsh(q + k * 1.37); }
+    function side(k) { return rnd(k) < 0.5 ? -1 : 1; }
+    if (zk === 'town') {
+      for (d = d0 + 4; d < d1 - 6; d += 21) [-1, 1].forEach(function (sg, si) {
+        [24, 42, 62, 84, 108, 136].forEach(function (a, j) {
+          var k = d * 3 + si * 17 + j; if (hsh(k * 1.7) < 0.22) return;
+          var uu = sg * (a + (hsh(k) - 0.5) * 4), len = 12 + hsh(k + 9) * 6, w = 11 + hsh(k + 4) * 6, tall = j >= 2 && hsh(k + 2) > 0.8;
+          house(uu, d, d + len, terrainH(d, uu) - 0.5, 4 + (tall ? 22 + hsh(k + 3) * 16 : 5 + hsh(k + 3) * 12), w, k);
+        });
+      });
+      for (i = 0; i < 6; i++) { d = d0 + rnd(i) * CH; u = side(i + 50) * (150 + rnd(i + 60) * 200); add('tree', u, terrainH(d, u) - 0.3, -d, 2.4, 6 + rnd(i + 70) * 4, 2.4, 0, 0x3a7d4a); }
+    } else if (zk === 'grass') {
+      for (i = 0; i < 4; i++) { d = d0 + rnd(i) * CH; u = side(i + 10) * (60 + rnd(i + 20) * 380); add('tree', u, terrainH(d, u) - 0.3, -d, 3, 7 + rnd(i + 30) * 5, 3, 0, 0x3f8a3c); }
+      if (rnd(99) < 0.35) { d = d0 + 20; u = side(98) * (90 + rnd(97) * 200); house(u, d, d + 10, terrainH(d, u) - 0.5, terrainH(d, u) + 6, 9, c, 0xb5372b); }
+      for (i = 0; i < 5; i++) { d = d0 + rnd(i + 200) * CH; u = side(i + 210) * (40 + rnd(i + 220) * 300); add('rock', u, terrainH(d, u), -d, 1.6, 1.1, 1.6, rnd(i), 0x8f9a86); }
+    } else if (zk === 'metro') {
+      for (d = d0 + 3; d < d1 - 4; d += 25) [-1, 1].forEach(function (sg, si) {
+        [26, 52, 80, 112, 150, 200].forEach(function (a, j) {
+          var k = d * 5 + si * 31 + j; if (hsh(k * 2.3) < 0.12) return;
+          var uu = sg * (a + (hsh(k) - 0.5) * 3), w = 16 + hsh(k + 4) * 10, len = 14 + hsh(k + 9) * 7;
+          var top = 34 + hsh(k + 3) * (j < 2 ? 50 : 110), base = terrainH(d, uu) - 0.5;
+          add('wall', uu, base, -(d + len / 2), w, top - base, len, 0, TOWER_C[Math.floor(hsh(k + 7) * TOWER_C.length)]);
+          add('roof', uu, top, -(d + len / 2), w * 0.6, 3 + hsh(k + 8) * 5, len * 0.6, 0, 0x3b4250);
+        });
+      });
+    } else if (zk === 'forest') {
+      for (i = 0; i < 120; i++) {
+        d = d0 + rnd(i) * CH; u = side(i + 300) * (16 + Math.pow(rnd(i + 400), 1.25) * 320);
+        add('tree', u, terrainH(d, u) - 0.4, -d, 4 + rnd(i + 500) * 2.5, 10 + rnd(i + 600) * 10, 4 + rnd(i + 500) * 2.5, rnd(i), rnd(i + 700) < 0.5 ? 0x24603a : 0x2f7244);
+      }
+    } else if (zk === 'desert') {
+      for (i = 0; i < 9; i++) {
+        d = d0 + rnd(i) * CH; u = side(i + 30) * (20 + rnd(i + 40) * 320); h = 4 + rnd(i + 50) * 4; var gy = terrainH(d, u) - 0.3;
+        add('cactus', u, gy, -d, 0.9, h, 0.9, 0, 0x3f8f45);
+        add('cactus', u - 1.1, gy + h * 0.45, -d, 1.4, 0.6, 0.6, 0, 0x3f8f45); add('cactus', u - 1.6, gy + h * 0.45, -d, 0.6, h * 0.35, 0.6, 0, 0x3f8f45);
+      }
+      for (i = 0; i < 8; i++) { d = d0 + rnd(i + 80) * CH; u = side(i + 90) * (14 + rnd(i + 100) * 360); var rs = 1.5 + rnd(i + 110) * 4; add('rock', u, terrainH(d, u) + rs * 0.2, -d, rs * 1.3, rs, rs, rnd(i), 0xb7874f); }
+    } else if (zk === 'village') {
+      for (i = 0; i < 6; i++) {
+        d = d0 + rnd(i) * (CH - 10); u = side(i + 30) * (28 + rnd(i + 40) * 260); if (rnd(i + 45) < 0.35) continue;
+        var gh = terrainH(d, u) - 0.4; house(u, d, d + 7 + rnd(i + 50) * 3, gh, gh + 4 + rnd(i + 60) * 2, 7 + rnd(i + 70) * 3, i + c, rnd(i + 80) < 0.5 ? 0x9a5b32 : 0x5b6e8a);
+      }
+      for (i = 0; i < 7; i++) { d = d0 + rnd(i + 90) * CH; u = side(i + 100) * (20 + rnd(i + 110) * 300); add('tree', u, terrainH(d, u) - 0.3, -d, 2.6, 6 + rnd(i + 120) * 4, 2.6, 0, 0x3a7d4a); }
+    } else if (zk === 'snow') {
+      for (i = 0; i < 6; i++) { d = d0 + rnd(i) * CH; u = side(i + 10) * (40 + rnd(i + 20) * 340); add('tree', u, terrainH(d, u) - 0.3, -d, 2.6, 7 + rnd(i + 30) * 5, 2.6, 0, 0x2c5a48); }
+      for (i = 0; i < 3; i++) { d = d0 + rnd(i + 40) * CH; u = side(i + 50) * (30 + rnd(i + 60) * 300); add('rock', u, terrainH(d, u), -d, 2.4, 1.2, 2.0, rnd(i), 0xe8eef6); }
+    } else if (zk === 'lava') {
+      for (i = 0; i < 9; i++) { d = d0 + rnd(i) * CH; u = side(i + 10) * (16 + rnd(i + 20) * 340); var rr = 1.5 + rnd(i + 30) * 5; add('rock', u, terrainH(d, u) + rr * 0.15, -d, rr * 1.2, rr * 1.4, rr, rnd(i), 0x231d1c); }
+      add('lava', (rnd(70) < 0.5 ? -1 : 1) * (16 + rnd(74) * 8), L.ground(d0 + 25) + 0.05, -(d0 + 25), 5 + rnd(71) * 3, 1, 5 + rnd(72) * 3, rnd(73), 0xff5a14);    // 飛行ラインのすぐ脇の溶岩だまり（v7：テレマークで滑る足元が隠れないよう中央からずらした）
+      for (i = 0; i < 7; i++) { d = d0 + rnd(i + 40) * CH; u = side(i + 50) * (35 + rnd(i + 60) * 300); add('lava', u, terrainH(d, u) + 0.1, -d, 6 + rnd(i + 80) * 12, 1, 5 + rnd(i + 90) * 9, rnd(i), rnd(i + 99) < 0.5 ? 0xff6a1a : 0xffa020); }
+    }
+    // 残りの区画は消す（大きさ 0）
+    Object.keys(IM).forEach(function (k) {
+      for (var j = cnt[k]; j < (slot.used[k] || CAP[k]); j++) IM[k].setMatrixAt(s * CAP[k] + j, ZERO_M);
+      slot.used[k] = cnt[k];
+      IM[k].instanceMatrix.needsUpdate = true; if (IM[k].instanceColor) IM[k].instanceColor.needsUpdate = true;
+    });
+  }
+  // ゾーン入口の看板（4 枚を使い回す。テクスチャはゾーンごとに起動時に 8 枚だけ作る）
+  var signMats = L.LOOP.map(function (z) { return label(z.area, '#ffffff', '#1d2a3c', 24, 6, '#ffb000').material; });
+  var signGeo = new THREE.PlaneGeometry(24, 6), signs = [];
+  for (var sg0 = 0; sg0 < 4; sg0++) {
+    var sgm = new THREE.Mesh(signGeo, signMats[0]), pole = boxMesh(0.8, 1, 0.8, lam(0x444a52));
+    var grp = new THREE.Group(); grp.add(sgm); grp.add(pole); grp.visible = false; scene.add(grp); signs.push({ g: grp, m: sgm, pole: pole });
+  }
+  function placeSigns(fd) {
+    var n = Math.max(0, Math.ceil((fd - L.STADIUM_END) / L.ZONE_LEN));
+    for (var k = 0; k < 2; k++) {
+      var bd = L.STADIUM_END + (n + k) * L.ZONE_LEN, zi = (n + k) % L.LOOP.length;
+      [-1, 1].forEach(function (sgn, j) {
+        var s = signs[k * 2 + j], gy = terrainH(bd, sgn * 44), top = 28;
+        s.g.visible = true; s.m.material = signMats[zi];
+        s.m.position.set(sgn * 44, gy + top + 3, -bd); s.pole.position.set(sgn * 44, gy + top / 2, -bd); s.pole.scale.y = top + 0.5;
+      });
+    }
+  }
+  var lastPoolD = null;
+  function updateWorld(fd) {   // fd = ジャンパーの距離
+    var cMin = Math.max(0, Math.floor((fd - BEHIND - L.STADIUM_END) / CH));
+    for (var c = cMin; c < cMin + NCH; c++) { var slot = slots[c % NCH]; if (slot.c !== c) buildChunk(slot, c); }
+    placeSigns(fd);
+    backdrop.position.z = -fd;
+  }
+  // 遠景（山と雲）：ジャンパーと一緒に移動する（どこまで飛んでも地平線に山がある）
+  var backdrop = new THREE.Group(); scene.add(backdrop);
+  (function buildBackdrop() {
+    var mts = [], i, d, u;
+    for (i = 0; i < 22; i++) { var s = i % 2 ? 1 : -1; d = -900 + (i >> 1) * 210 + hsh(i + 200) * 80; u = s * (700 + hsh(i + 201) * 380);
+      mts.push({ x: u, z: -d, sx: 230 + hsh(i + 202) * 140, sy: 200 + hsh(i + 203) * 220, sz: 230 + hsh(i + 204) * 140, ry: hsh(i) * 3, color: 0xa9bccf }); }
+    for (i = 0; i < 7; i++) mts.push({ x: -1100 + i * 360 + hsh(i + 220) * 100, z: -(1350 + hsh(i + 221) * 150), sx: 280, sy: 140 + hsh(i + 222) * 120, sz: 200, color: 0x9fb4c8 });
+    var m = new THREE.InstancedMesh(coneG, lam(0xffffff), mts.length);
+    mts.forEach(function (it, k) { putInst(m, k, it.x, 0, it.z, it.sx, it.sy, it.sz, it.ry || 0, it.color); });
+    m.frustumCulled = false; backdrop.add(m);
+    var cl = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x8899aa, flatShading: true }), 16);
+    for (i = 0; i < 16; i++) putInst(cl, i, (hsh(i + 400) - 0.5) * 900, 230 + hsh(i + 401) * 120, -(hsh(i + 402) * 1700 - 200), 40 + hsh(i + 403) * 40, 9, 24 + hsh(i + 404) * 20, hsh(i + 405) * 3, 0xffffff);
+    cl.frustumCulled = false; backdrop.add(cl);
+  })();
+  // ゾーンごとの空気の色（霧）
+  var FOG_BY = { stadium: 0xcfe2f2, town: 0xcfe2f2, grass: 0xd4e8f0, metro: 0xc3cbd6, forest: 0xc9dccf, desert: 0xf0e0c0, village: 0xd8e6ee, snow: 0xe9f0f8, lava: 0xc99a86 };
+  var fogTarget = new THREE.Color(FOG_COL);
+  function updateFog(fd, dt) { fogTarget.setHex(FOG_BY[L.zoneInfo(Math.max(0, fd)).kind]); scene.fog.color.lerp(fogTarget, Math.min(1, dt * 1.5)); }
+
+  // =================== 上昇気流の帯（logic の bandCenter / bandHalfWidth と同じ形） ===================
+  // v5：帯は終わらないので、ジャンパーの前後 [x−60, x+780] だけを固定長の配列に書き直す（20m 進むごと）。メモリは一定。
+  // 半透明の「床（下の縁）」「天井（上の縁）」「左右の壁」で通路のように見せる。背後カメラから帯の上下が読める。
+  var BAND_U = 9, bandGroup = new THREE.Group(); scene.add(bandGroup);
+  var bandMats = {
+    face: new THREE.MeshBasicMaterial({ color: 0x5ff2dc, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false }),
+    wall: new THREE.MeshBasicMaterial({ color: 0x9ffcff, transparent: true, opacity: 0.1, side: THREE.DoubleSide, depthWrite: false }),
+    edge: new THREE.LineBasicMaterial({ color: 0xc8fff6, transparent: true, opacity: 0.85, depthWrite: false }),
+    mid: new THREE.LineDashedMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, dashSize: 3, gapSize: 4, depthWrite: false })
+  };
+  var BAND_STEP = 3, BAND_SEG = 280, BAND_BACK = 60;
+  var bandBuf = {
+    face: new Float32Array(BAND_SEG * 2 * 18), wall: new Float32Array(BAND_SEG * 2 * 18),
+    edge: new Float32Array(BAND_SEG * 4 * 6), mid: new Float32Array(BAND_SEG * 6), midDist: new Float32Array(BAND_SEG * 2)
+  };
+  var bandGeo = {};
+  ['face', 'wall', 'edge', 'mid'].forEach(function (k) {
+    var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(bandBuf[k], 3).setUsage(THREE.DynamicDrawUsage)); bandGeo[k] = g;
+  });
+  bandGeo.mid.setAttribute('lineDistance', new THREE.BufferAttribute(bandBuf.midDist, 1).setUsage(THREE.DynamicDrawUsage));
+  (function () {
+    var mf = new THREE.Mesh(bandGeo.face, bandMats.face), mw = new THREE.Mesh(bandGeo.wall, bandMats.wall);
+    var le = new THREE.LineSegments(bandGeo.edge, bandMats.edge), lm = new THREE.LineSegments(bandGeo.mid, bandMats.mid);
+    [mf, mw, le, lm].forEach(function (m) { m.renderOrder = 5; m.frustumCulled = false; bandGroup.add(m); });
+  })();
+  var bandBuiltAt = null;
+  function updateBandMesh(fx) {
+    var x0 = Math.max(0, Math.floor((fx - BAND_BACK) / BAND_STEP) * BAND_STEP);
+    if (bandBuiltAt !== null && Math.abs(x0 - bandBuiltAt) < 20) return;
+    bandBuiltAt = x0;
+    var F = bandBuf.face, Wl = bandBuf.wall, E = bandBuf.edge, M = bandBuf.mid, MD = bandBuf.midDist, fi = 0, wi = 0, ei = 0, mi = 0, U = BAND_U, dist = 0;
+    function q(arr, i, a, b, c, d) { var v = [a, b, c, c, b, d]; for (var k = 0; k < 6; k++) { arr[i++] = v[k][0]; arr[i++] = v[k][1]; arr[i++] = v[k][2]; } return i; }
+    for (var s = 0; s < BAND_SEG; s++) {
+      var x = x0 + s * BAND_STEP, x2 = x + BAND_STEP, c0 = L.bandCenter(x), c1 = L.bandCenter(x2), h0 = L.bandHalfWidth(x), h1 = L.bandHalfWidth(x2);
+      var lo0 = c0 - h0, lo1 = c1 - h1, hi0 = c0 + h0, hi1 = c1 + h1;
+      fi = q(F, fi, [-U, lo0, -x], [U, lo0, -x], [-U, lo1, -x2], [U, lo1, -x2]);       // 床（下の縁）
+      fi = q(F, fi, [-U, hi0, -x], [U, hi0, -x], [-U, hi1, -x2], [U, hi1, -x2]);       // 天井（上の縁）
+      wi = q(Wl, wi, [-U, lo0, -x], [-U, hi0, -x], [-U, lo1, -x2], [-U, hi1, -x2]);    // 左の壁
+      wi = q(Wl, wi, [U, lo0, -x], [U, hi0, -x], [U, lo1, -x2], [U, hi1, -x2]);        // 右の壁
+      [[-U, lo0, lo1], [U, lo0, lo1], [-U, hi0, hi1], [U, hi0, hi1]].forEach(function (e) { E[ei++] = e[0]; E[ei++] = e[1]; E[ei++] = -x; E[ei++] = e[0]; E[ei++] = e[2]; E[ei++] = -x2; });
+      M[mi++] = 0; M[mi++] = c0; M[mi++] = -x; M[mi++] = 0; M[mi++] = c1; M[mi++] = -x2;
+      var seg = Math.sqrt(BAND_STEP * BAND_STEP + (c1 - c0) * (c1 - c0));
+      MD[s * 2] = x; MD[s * 2 + 1] = x + seg;   // 破線の位相は x 基準（作り直しても破線が飛ばない）
+      dist += seg;
+    }
+    ['face', 'wall', 'edge', 'mid'].forEach(function (k) { bandGeo[k].attributes.position.needsUpdate = true; });
+    bandGeo.mid.attributes.lineDistance.needsUpdate = true;
+  }
+  // 帯の中を流れる風の筋（ワールド座標。飛行中だけ、ジャンパーの前方に流す）
+  var BSN = 70, bsPos = new Float32Array(BSN * 6), bStreak = [];
+  for (var bi = 0; bi < BSN; bi++) bStreak.push({ x: -999, f: 0, u: 0, l: 3 });
+  var bsGeo = new THREE.BufferGeometry(); bsGeo.setAttribute('position', new THREE.BufferAttribute(bsPos, 3));
+  var bsMat = new THREE.LineBasicMaterial({ color: 0xe8fffb, transparent: true, opacity: 0.8, depthWrite: false });
+  var bStreaks = new THREE.LineSegments(bsGeo, bsMat); bStreaks.frustumCulled = false; bStreaks.renderOrder = 6; scene.add(bStreaks);
+  function stepBandStreaks(dt, on, fx, vx) {
+    bStreaks.visible = on; if (!on) return;
+    for (var i = 0; i < BSN; i++) {
+      var s = bStreak[i];
+      s.x += (vx * 0.55 + 14) * dt;
+      if (s.x < fx - 8 || s.x > fx + 190) { s.x = fx + 6 + Math.random() * 180; s.f = (Math.random() * 2 - 1) * 0.85; s.u = (Math.random() * 2 - 1) * (BAND_U - 1); s.l = 3 + Math.random() * 4; }
+      var x2 = s.x + s.l, y1 = L.bandCenter(s.x) + s.f * L.bandHalfWidth(s.x), y2 = L.bandCenter(x2) + s.f * L.bandHalfWidth(x2);
+      bsPos[i * 6] = s.u; bsPos[i * 6 + 1] = y1; bsPos[i * 6 + 2] = -s.x; bsPos[i * 6 + 3] = s.u; bsPos[i * 6 + 4] = y2; bsPos[i * 6 + 5] = -x2;
+    }
+    bsGeo.attributes.position.needsUpdate = true;
+  }
+
+  // =================== ジャンパー（体・頭・腕・脚・V 字に開くスキー 2 本） ===================
+  var J = (function buildJumper() {
+    var suit = lam(0xe8322a), suit2 = lam(0x1d3f8f), white = lam(0xffffff), skiM = lam(0xffd400), dark = lam(0x222831);
+    var root = new THREE.Group(); root.rotation.order = 'YXZ'; scene.add(root);
+    function part(w, h, d, mat, x, y, z, parent) { var m = boxMesh(w, h, d, mat); m.position.set(x, y, z); parent.add(m); return m; }
+    // スキー（ピボット = 足。V 字は足を中心にヨー）
+    var skis = [-1, 1].map(function (s) {
+      var p = new THREE.Group(); p.position.set(s * 0.15, 0, 0); root.add(p);
+      part(0.14, 0.05, 2.6, skiM, 0, 0.025, -0.85, p);
+      var tip = part(0.14, 0.05, 0.3, skiM, 0, 0.08, -2.25, p); tip.rotation.x = 0.55;
+      part(0.15, 0.06, 0.5, dark, 0, 0.05, -1.95, p);          // 先端の黒帯（向きが分かるように）
+      part(0.17, 0.16, 0.34, dark, 0, 0.13, 0.0, p);           // ブーツ
+      return p;
+    });
+    // 脚 → 膝 → 腰 → 胴 → 頭・腕
+    // 胴の骨組み（shin → knee → hip）は姿勢の角度で動かす。脚の見た目（すね・もも）は左右別に root の子として置き、
+    // 足首から腰へ 2 関節の IK で毎フレーム合わせる（v7：テレマークで左右の足を前後に開けるように）
+    var shin = new THREE.Group(); shin.position.y = 0.14; root.add(shin);
+    var knee = new THREE.Group(); knee.position.y = 0.5; shin.add(knee);
+    var legs = [-1, 1].map(function (s) {
+      var sg = new THREE.Group(); root.add(sg); part(0.15, 0.5, 0.17, suit2, 0, 0.25, 0, sg);
+      var tg = new THREE.Group(); root.add(tg); part(0.17, 0.5, 0.19, suit, 0, 0.25, 0, tg);
+      sg.position.x = tg.position.x = s * 0.125;
+      return { shin: sg, thigh: tg };
+    });
+    var hip = new THREE.Group(); hip.position.y = 0.5; knee.add(hip);
+    part(0.46, 0.66, 0.28, suit, 0, 0.33, 0, hip);
+    // 背中のゼッケン（背後カメラで背中が分かるように）
+    var bib = (function () {
+      var c = document.createElement('canvas'); c.width = 64; c.height = 64; var x = c.getContext('2d');
+      x.fillStyle = '#ffffff'; x.fillRect(0, 0, 64, 64); x.fillStyle = '#1d3f8f'; x.font = '900 46px ' + FONT; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('7', 32, 35);
+      var t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+      var m = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.38), new THREE.MeshLambertMaterial({ map: t })); m.position.set(0, 0.36, 0.145); hip.add(m); return m;
+    })();
+    var head = new THREE.Group(); head.position.y = 0.68; hip.add(head);
+    var helm = new THREE.Mesh(new THREE.IcosahedronGeometry(0.17, 1), suit2); helm.position.y = 0.16; head.add(helm);
+    part(0.26, 0.08, 0.06, lam(0xff9a1a), 0, 0.16, -0.15, head);   // ゴーグル
+    var arms = [-1, 1].map(function (s) {
+      var a = new THREE.Group(); a.position.set(s * 0.29, 0.6, 0); hip.add(a);
+      part(0.11, 0.62, 0.11, suit, 0, -0.31, 0, a);
+      part(0.12, 0.12, 0.12, white, 0, -0.66, 0, a);   // 手袋
+      return a;
+    });
+    return { root: root, skis: skis, shin: shin, knee: knee, hip: hip, head: head, arms: arms, bib: bib, legs: legs,
+      pose: { shin: -0.2, thigh: 1.4, torso: 0.2, head: 0, armX: 0.9, armZ: 0.3, v: 0, tele: 0, skiYaw: 0 } };
+  })();
+  // 姿勢（root から見た絶対角。負 = 前へ倒す）
+  // tele（0〜1）= テレマークの開き（左足が前、右足が後ろ。後ろ足は膝を落とす）
+  var POSE = {
+    sit:      { shin: -0.25, thigh: 1.35, torso: -0.15, head: 0.05, armX: 0.7, armZ: 0.2, v: 0, tele: 0 },   // 世界基準（助走路の傾きを打ち消して座る）
+    crouch:   { shin: -0.85, thigh: 1.15, torso: -1.38, head: -0.75, armX: -0.3, armZ: 0.12, v: 0, tele: 0 },
+    land:     { shin: -0.6, thigh: 0.5, torso: -0.35, head: -0.1, armX: 0.25, armZ: 1.0, v: 0, tele: 0.55 },     // 着地ボタン後：テレマークの構え
+    telemark: { shin: -0.91, thigh: 0.63, torso: -0.22, head: -0.05, armX: 0.2, armZ: 1.3, v: 0, tele: 1 },      // テレマーク（腰を落とし、両腕を横に広げる）
+    stop:     { shin: -0.7, thigh: 0.55, torso: -0.12, head: 0.05, armX: 0.1, armZ: 1.45, v: 0, tele: 0.85 }     // 滑って止まったところ
+  };
+  var TELE = { FRONT: -0.42, BACK: 0.46 };   // テレマークの足首の前後位置（m、−が前）
+  // 飛行姿勢：前傾 0° で体と板の角度 72°、45° で 13.5°（v1 と同じ式）。深いほど体が板と平行に近づく
+  function flyPose(lean) {
+    var a = (72 - lean * 1.3) * Math.PI / 180, b = -(Math.PI / 2 - a);
+    return { shin: b + 0.07, thigh: b + 0.03, torso: b - 0.05, head: b * 0.45, armX: -0.16, armZ: 0.32, v: 0.3, tele: 0 };
+  }
+  function blendPose(a, b, t) { var o = {}; for (var k in a) o[k] = a[k] + (b[k] - a[k]) * t; return o; }
+  // 脚：足首（root 内 (y 0.14, z)）から腰の付け根へ、すね 0.5・もも 0.5 の 2 関節 IK（膝は前へ曲がる）。
+  // 角度は「(0, L) を X 軸まわりに θ 回すと (z, y) = (L sinθ, L cosθ)」の向き（姿勢の角度と同じ。負 = 前へ倒す）
+  function placeLegs(p) {
+    var hy = 0.14 + 0.5 * Math.cos(p.shin) + 0.5 * Math.cos(p.thigh), hz = 0.5 * Math.sin(p.shin) + 0.5 * Math.sin(p.thigh);
+    var tele = p.tele || 0, az = [TELE.FRONT * tele, TELE.BACK * tele];
+    for (var i = 0; i < 2; i++) {
+      var dz = hz - az[i], dy = hy - 0.14, d = Math.max(0.05, Math.min(0.999, Math.sqrt(dz * dz + dy * dy)));
+      var phi = Math.atan2(dz, dy), a = Math.acos(d), ts = phi - a, tt = phi + a, L = J.legs[i];
+      L.shin.position.set(L.shin.position.x, 0.14, az[i]); L.shin.rotation.x = ts;
+      L.thigh.position.set(L.thigh.position.x, 0.14 + 0.5 * Math.cos(ts), az[i] + 0.5 * Math.sin(ts)); L.thigh.rotation.x = tt;
+      J.skis[i].position.z = az[i];
+    }
+  }
+  // sway = 見た目だけのふらつき（0〜1）。ロジックには一切渡さない
+  function applyPose(p, sway, t) {
+    var cur = J.pose;
+    J.shin.rotation.x = p.shin;
+    J.knee.rotation.x = p.thigh - p.shin;
+    J.hip.rotation.x = p.torso - p.thigh;
+    J.head.rotation.x = p.head - p.torso;
+    placeLegs(p);
+    var flail = sway ? sway * 0.4 * Math.sin(t * 9.3) : 0;
+    J.arms[0].rotation.set(p.armX, 0, -(p.armZ + flail));
+    J.arms[1].rotation.set(p.armX, 0, p.armZ - flail);
+    var jit = sway ? sway * 0.08 * Math.sin(t * 11.7) : 0;
+    J.skis[0].rotation.set(0, p.v + jit + (cur.skiYaw || 0), 0);
+    J.skis[1].rotation.set(0, -p.v + jit - (cur.skiYaw || 0), 0);
+  }
+
+  // ---------- 影（高度感） ----------
+  var shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.25, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6 }));
+  shadow.rotation.x = -Math.PI / 2; scene.add(shadow);
+
+  // ---------- 粒子（雪・水しぶき） ----------
+  var PN = 260, pPos = new Float32Array(PN * 3), pCol = new Float32Array(PN * 3), pVel = new Float32Array(PN * 3), pLife = new Float32Array(PN), pNext = 0;
+  for (var pi = 0; pi < PN; pi++) pPos[pi * 3 + 1] = -9999;
+  var pGeo = new THREE.BufferGeometry();
+  pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3)); pGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
+  var points = new THREE.Points(pGeo, new THREE.PointsMaterial({ size: 0.32, vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false }));
+  points.frustumCulled = false; scene.add(points);
+  var particlesAlive = 0;
+  function spawnSpray(x, y, z, n, color, up, spread) {
+    tmpC.setHex(color);
+    for (var i = 0; i < n; i++) {
+      var k = pNext; pNext = (pNext + 1) % PN;
+      pPos[k * 3] = x + (Math.random() - 0.5) * 0.8; pPos[k * 3 + 1] = y + Math.random() * 0.3; pPos[k * 3 + 2] = z + (Math.random() - 0.5) * 0.8;
+      pVel[k * 3] = (Math.random() - 0.5) * (spread || 6); pVel[k * 3 + 1] = 1 + Math.random() * (up || 6); pVel[k * 3 + 2] = -(Math.random() * (spread || 6)) * 1.2;
+      pCol[k * 3] = tmpC.r; pCol[k * 3 + 1] = tmpC.g; pCol[k * 3 + 2] = tmpC.b; pLife[k] = 0.7 + Math.random() * 0.9;
+    }
+    particlesAlive = 3;
+    pGeo.attributes.color.needsUpdate = true;
+  }
+  function stepParticles(dt) {
+    if (particlesAlive <= 0) return;
+    particlesAlive -= dt;
+    for (var i = 0; i < PN; i++) {
+      if (pLife[i] <= 0) continue;
+      pLife[i] -= dt;
+      if (pLife[i] <= 0) { pPos[i * 3 + 1] = -9999; continue; }
+      pVel[i * 3 + 1] -= 14 * dt;
+      pPos[i * 3] += pVel[i * 3] * dt; pPos[i * 3 + 1] += pVel[i * 3 + 1] * dt; pPos[i * 3 + 2] += pVel[i * 3 + 2] * dt;
+    }
+    pGeo.attributes.position.needsUpdate = true;
+  }
+
+  // ---------- 風の筋（カメラの子。向かい風・スピード感。気流ゲージが溜まると青白く長く） ----------
+  var SN = 90, sPos = new Float32Array(SN * 6), streak = [];
+  for (var si = 0; si < SN; si++) streak.push({ x: (Math.random() - 0.5) * 14, y: (Math.random() - 0.5) * 16, z: -2 - Math.random() * 40, l: 1.5 + Math.random() * 3 });
+  var sGeo = new THREE.BufferGeometry(); sGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
+  var sMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, fog: false, depthWrite: false });
+  var streaks = new THREE.LineSegments(sGeo, sMat); streaks.frustumCulled = false; camera.add(streaks);
+  function stepStreaks(dt, want, speed, glow) {
+    want = Math.min(SN, want | 0); sGeo.setDrawRange(0, want * 2);
+    sMat.opacity = 0.32 + glow * 0.3; sMat.color.setHex(glow > 0.3 ? 0xd8fff6 : 0xffffff);
+    var g2 = glow * 0.4;
+    for (var i = 0; i < want; i++) {
+      var s = streak[i]; s.z += speed * dt * (0.7 + (i % 5) * 0.12);
+      if (s.z > -1) { s.z = -30 - Math.random() * 14; s.x = (Math.random() - 0.5) * 14; s.y = (Math.random() - 0.5) * 16; }
+      var len = s.l * (1 + g2 * 2.5);
+      sPos[i * 6] = s.x; sPos[i * 6 + 1] = s.y; sPos[i * 6 + 2] = s.z; sPos[i * 6 + 3] = s.x; sPos[i * 6 + 4] = s.y; sPos[i * 6 + 5] = s.z - len;
+    }
+    sGeo.attributes.position.needsUpdate = true;
+  }
+
+  // =================== サウンド（WebAudio 合成のみ。v1 と同じ） ===================
+  var AC = null, master = null, windNode = null, windGain = null, windFilt = null, noiseBuf = null;
+  function audio() {
+    if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
+    var Ctor = window.AudioContext || window.webkitAudioContext; if (!Ctor) return;
+    try { AC = new Ctor(); } catch (e) { return; }
+    master = AC.createGain(); master.gain.value = 0.7; master.connect(AC.destination);
+    noiseBuf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate);
+    var d = noiseBuf.getChannelData(0); for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    windNode = AC.createBufferSource(); windNode.buffer = noiseBuf; windNode.loop = true;
+    windFilt = AC.createBiquadFilter(); windFilt.type = 'bandpass'; windFilt.frequency.value = 500; windFilt.Q.value = 0.8;
+    windGain = AC.createGain(); windGain.gain.value = 0;
+    windNode.connect(windFilt); windFilt.connect(windGain); windGain.connect(master); windNode.start();
+  }
+  function tone(f, dur, type, vol, when, slideTo) {
+    if (!AC) return;
+    var t = AC.currentTime + (when || 0), o = AC.createOscillator(), g = AC.createGain();
+    o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.2, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.05);
+  }
+  function noise(dur, ftype, freq, vol, when, freqTo, q) {
+    if (!AC) return;
+    var t = AC.currentTime + (when || 0), s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+    s.buffer = noiseBuf; f.type = ftype; f.frequency.setValueAtTime(freq, t); if (freqTo) f.frequency.exponentialRampToValueAtTime(freqTo, t + dur);
+    f.Q.value = q || 1;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.08, dur * 0.3)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f); f.connect(g); g.connect(master); s.start(t, Math.random()); s.stop(t + dur + 0.05);
+  }
+  var SFX = {
+    click: function () { tone(880, 0.08, 'square', 0.08); },
+    start: function () { tone(1046, 0.18, 'triangle', 0.2); tone(1568, 0.3, 'triangle', 0.2, 0.18); },
+    takeoff: function (grade) {
+      noise(0.5, 'bandpass', 600, 0.35, 0, 2400, 1.2);
+      if (grade === 'PERFECT') [1046, 1318, 1568, 2093].forEach(function (f, i) { tone(f, 0.22, 'triangle', 0.16, 0.05 + i * 0.07); });
+      else if (grade === 'GREAT') [880, 1174].forEach(function (f, i) { tone(f, 0.2, 'triangle', 0.15, 0.05 + i * 0.08); });
+      else tone(330, 0.3, 'sawtooth', 0.08, 0.05, 220);
+    },
+    bandIn: function () { tone(660, 0.12, 'triangle', 0.1); tone(990, 0.18, 'triangle', 0.09, 0.07); },
+    bandOut: function () { tone(330, 0.16, 'sine', 0.09, 0, 250); },
+    milestone: function (i) { var base = 523 * Math.pow(1.06, i); [1, 1.26, 1.5, 2].forEach(function (k, j) { tone(base * k, 0.18, 'square', 0.07, j * 0.07); }); },
+    land: function () { tone(200, 0.15, 'sine', 0.2); },
+    success: function (lava) {   // テレマーク着地（溶岩地帯ではジュッという音も足す）
+      noise(0.25, 'lowpass', 300, 0.6); noise(2.2, 'bandpass', 1800, 0.25, 0.1, 1200, 0.6);
+      if (lava) noise(1.2, 'highpass', 2500, 0.3, 0.05, 6000);
+      [784, 988, 1175, 1568].forEach(function (f, i) { tone(f, 0.3, 'triangle', 0.14, 0.25 + i * 0.1); });
+    }
+  };
+  function setWindSound(level, freq) {
+    if (!AC || !windGain) return;
+    windGain.gain.setTargetAtTime(Math.min(0.5, level), AC.currentTime, 0.12);
+    windFilt.frequency.setTargetAtTime(freq, AC.currentTime, 0.15);
+  }
+
+  // =================== 画面（DOM） ===================
+  function show(id, on) { $(id).classList.toggle('hide', !on); }
+  var bannerQ = [], bannerT = 0;
+  function banner(text, cls, urgent) {   // urgent は列の先頭に割り込んで即表示
+    var b = { text: text, cls: cls || '' };
+    if (urgent) { bannerQ.unshift(b); bannerT = 0; } else bannerQ.push(b);
+  }
+  function pumpBanner(dt) {
+    bannerT -= dt;
+    if (bannerT <= 0 && bannerQ.length) {
+      var b = bannerQ.shift(), el = $('banner');
+      el.innerHTML = ''; var s = document.createElement('span'); s.textContent = b.text; if (b.cls) s.className = b.cls; el.appendChild(s);
+      bannerT = bannerQ.length > 1 ? 0.75 : 1.05;
+    }
+  }
+  function clearBanner() { bannerQ = []; bannerT = 0; $('banner').innerHTML = ''; }
+  var flashes = [];   // 一時表示（PERFECT! など）。寿命はゲーム内時間（update(dt)）で減らす
+  function flashText(id, text, color) {
+    var old = $(id); if (old) old.remove();
+    var d = document.createElement('div'); d.id = id; d.textContent = text; d.style.color = color || '#fff'; app.appendChild(d);
+    flashes.push({ el: d, left: 2.3 });
+  }
+  function stepFlashes(dt) {
+    for (var i = flashes.length - 1; i >= 0; i--) {
+      flashes[i].left -= dt;
+      if (flashes[i].left <= 0 || !flashes[i].el.parentNode) { if (flashes[i].el.parentNode) flashes[i].el.remove(); flashes.splice(i, 1); }
+    }
+  }
+  function fmtM(x) { return x.toLocaleString('ja-JP', { minimumFractionDigits: 1, maximumFractionDigits: 1 }); }
+  function updateTitleBest() { $('titleBest').textContent = G.best > 0 ? 'ベスト記録 ' + fmtM(G.best) + ' m' : ''; }
+
+  // 踏み切りゲージ（時間軸：0 〜 INRUN_TIME + LATE_MAX）
+  var GAUGE_T0 = 1.2, GAUGE_T1 = L.INRUN_TIME + L.LATE_MAX + 0.05;
+  function gx(t) { return ((t - GAUGE_T0) / (GAUGE_T1 - GAUGE_T0) * 100).toFixed(2) + '%'; }
+  (function buildGauge() {
+    var g = $('gauge'), T = L.INRUN_TIME, K = L.TAKEOFF;
+    [[T - K.GOOD, T + Math.min(K.GOOD, L.LATE_MAX), '#2f6fb0'], [T - K.GREAT, T + K.GREAT, '#f2c230'], [T - K.PERFECT, T + K.PERFECT, '#3fe07c']].forEach(function (z) {
+      var d = document.createElement('div'); d.className = 'z'; d.style.left = gx(z[0]); d.style.width = 'calc(' + gx(z[1]) + ' - ' + gx(z[0]) + ')'; d.style.background = z[2]; g.insertBefore(d, $('gMarker'));
+    });
+    var e = document.createElement('div'); e.className = 'z'; e.style.left = gx(T); e.style.width = '2px'; e.style.marginLeft = '-1px'; e.style.background = '#fff'; g.insertBefore(e, $('gMarker'));
+  })();
+
+  // =================== 入力：ピッチ（+1 = フレア／機首上げ、−1 = ダイブ）。離すと普通（0）に戻る ===================
+  var pitchTarget = 0, hold = 0, drag = null, autopilot = false, lastBandSfx = 0;
+  function act() {   // スペース/Enter などの汎用アクション
+    audio();
+    if (G.phase === 'title' || G.phase === 'result') goStart();
+    else if (G.phase === 'inrun') doTap();
+    else if (G.phase === 'flight') doLand();
+  }
+  // 「はじめる」「もう一度」：v7 は風待ちが無く、そのまま助走が始まる
+  function goStart() {
+    audio(); SFX.start();
+    G.start(); clearBanner();
+    pitchTarget = 0; hold = 0; drag = null; sway = 0;
+  }
+  function doTap() { G.tap(); }
+  function doLand() { if (G.land()) { SFX.land(); $('landBtn').classList.add('on'); } }
+
+  $('startBtn').addEventListener('click', function () { goStart(); });
+  $('landBtn').addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); audio(); doLand(); });
+  $('retryBtn').addEventListener('click', function () { goStart(); });
+  $('toTitleBtn').addEventListener('click', function () { SFX.click(); G.phase = 'title'; clearBanner(); });
+  function holdBtn(id, dir) {
+    var b = $(id);
+    b.addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); audio(); hold = dir; b.classList.add('on'); try { b.setPointerCapture(e.pointerId); } catch (_) {} });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (t) { b.addEventListener(t, function () { if (hold === dir) hold = 0; b.classList.remove('on'); }); });
+  }
+  holdBtn('upBtn', 1); holdBtn('downBtn', -1);
+  // 画面（ボタン以外）へのタッチ。座標は #app 基準の CSS ピクセル。ポインタイベントも window.__game もこの 3 つを通す
+  // 戻り値 true = 操作として扱った（ポインタイベント側で preventDefault する）
+  function touchDown(x, y, id) {
+    if (G.phase === 'inrun') { doTap(); return true; }
+    if (G.phase === 'flight') { drag = { id: id == null ? 'game' : id, y: y, p: 0 }; return true; }
+    return false;
+  }
+  function touchMove(x, y, id) {
+    if (!drag || (id != null && id !== drag.id)) return;
+    var dy = (drag.y - y) / H;               // 上へドラッグ = フレア（機首上げ）、下へ = ダイブ。画面の 18% で最大
+    drag.p = L.clamp(dy / 0.18, -1, 1);
+  }
+  function touchUp(x, y, id) { if (drag && (id == null || id === drag.id)) drag = null; }
+  function appXY(e) { var r = app.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+  app.addEventListener('pointerdown', function (e) {
+    if (e.target.closest('button')) return;
+    audio();
+    var p = appXY(e);
+    if (touchDown(p[0], p[1], e.pointerId)) e.preventDefault();
+  });
+  window.addEventListener('pointermove', function (e) { if (!drag) return; var p = appXY(e); touchMove(p[0], p[1], e.pointerId); });
+  window.addEventListener('pointerup', function (e) { var p = appXY(e); touchUp(p[0], p[1], e.pointerId); });
+  window.addEventListener('pointercancel', function () { touchUp(NaN, NaN); });
+  var keys = {};
+  window.addEventListener('keydown', function (e) {
+    if (e.repeat) return;
+    if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); act(); }
+    if (e.code === 'ArrowUp') { keys.up = 1; e.preventDefault(); }
+    if (e.code === 'ArrowDown') { keys.down = 1; e.preventDefault(); }
+  });
+  window.addEventListener('keyup', function (e) { if (e.code === 'ArrowUp') keys.up = 0; if (e.code === 'ArrowDown') keys.down = 0; });
+
+  // =================== 3D 描画：ジャンパーとカメラ ===================
+  var time = 0, animT = 0, shake = 0;
+  var jumperPos = new THREE.Vector3(), fwd = new THREE.Vector3(0, 0, -1), camCur = null, sway = 0;
+  // 見た目だけのふらつき（v7）：帯から外れた量と深いダイブで大きくなる。ロジック（飛距離・着地）には一切影響しない
+  function stepSway(dt) {
+    var f = G.flight, want = 0;
+    if (G.phase === 'flight' && f && f.mode === 'fly') {
+      var b = f.band || L.bandStatus(f.x, f.h);
+      want = Math.min(1, (b.inBand ? 0 : Math.min(b.excess, 14) / 14) * 0.7 + Math.max(0, -f.pitch - 0.3) * 1.1);
+    }
+    sway += (want - sway) * Math.min(1, dt * 2.5);
+  }
+  // 着地後：テレマークの姿勢のまま滑って止まる（LANDED_TIME 秒で止まる等減速）
+  function landedT() { return G.phase === 'result' ? L.LANDED_TIME : (G.landedT || 0); }
+  function slideX() {
+    if (!G.result) return 0;
+    var T = L.LANDED_TIME, tt = Math.min(landedT(), T), v0 = 22;
+    return v0 * tt - v0 / (2 * T) * tt * tt;
+  }
+
+  function updateJumper(dt) {
+    var ph = G.phase, f = G.flight, target, pitch = 0, roll = 0, yaw = 0, x = 0, y, z, wob = 0, skiYaw = 0;
+    if (ph === 'title' || (ph === 'inrun' && !f)) {
+      var q = ph === 'inrun' ? inrunPoint(G.inrunT) : { x: bez(0).x, h: bez(0).h, ang: Math.atan2(152 - 196, -70 + 135) };
+      y = q.h; z = -q.x; pitch = q.ang;
+      target = ph === 'inrun' ? blendPose(POSE.sit, POSE.crouch, smooth(0, 0.45, G.inrunT)) : POSE.sit;
+      if (ph !== 'inrun' || G.inrunT < 0.45) { var off = -pitch * (1 - (ph === 'inrun' ? smooth(0, 0.45, G.inrunT) : 0)); target = blendPose(target, target, 0); target.shin += off; target.thigh += off; target.torso += off; target.head += off; }
+      fwd.set(0, Math.sin(q.ang), -Math.cos(q.ang));
+      if (ph === 'inrun' && Math.random() < dt * 30) spawnSpray(0, q.h, z + 0.5, 1, 0xffffff, 1.5, 1.5);
+    } else if (f && ph === 'flight') {
+      var path = L.clamp(Math.atan2(-f.sink, f.vx), -0.75, 0.4);
+      x = 0; y = f.h; z = -f.x; wob = sway;
+      if (f.mode === 'landing') target = blendPose(flyPose(f.lean), POSE.land, smooth(0, 0.3, (f.landPressedAt != null ? (f.x - f.landPressedAt) / Math.max(10, f.vx) : 0)));
+      else target = blendPose(POSE.crouch, flyPose(f.lean), smooth(0.0, 0.35, f.t));
+      // 地面が近づいたら（着地ボタンを押していなくても）テレマークの構えに入る
+      if (f.mode === 'fly' && f.t > 0.8 && f.sink > 0) target = blendPose(target, POSE.land, 1 - smooth(1.5, 7, f.clearance));
+      pitch = path + (f.mode === 'fly' ? 0.12 : 0.05) * smooth(0, 0.3, f.t);
+      // 見た目のふらつき（ロール・ヨー・横ずれ）。sway はロジックとは独立
+      var a = Math.pow(wob, 0.85);
+      roll = a * (0.4 * Math.sin(animT * 5.1) + 0.12 * Math.sin(animT * 13.3));
+      yaw = a * 0.18 * Math.sin(animT * 3.6 + 1);
+      x = a * 1.0 * Math.sin(animT * 2.2);
+      fwd.set(0, L.clamp(Math.sin(path) * 0.3, -0.25, 0.12), -1).normalize();
+    } else if (f && (ph === 'landed' || ph === 'result')) {
+      // テレマーク着地：片足を前に出した姿勢で滑り、止まる（どのゾーンでも同じ。溶岩地帯でも沈まない）
+      var lt = landedT(), sx = f.x + slideX();
+      var gh = L.ground(sx), gang = Math.atan2(L.ground(sx + 1) - L.ground(sx - 1), 2);
+      z = -sx; x = 0; pitch = gang; y = gh;
+      target = lt < 0.25 ? blendPose(POSE.land, POSE.telemark, smooth(0, 0.25, lt)) : blendPose(POSE.telemark, POSE.stop, smooth(1.6, L.LANDED_TIME, lt));
+      // 着地の瞬間に少し沈み込む（膝のクッション）
+      y -= 0.12 * Math.sin(Math.min(1, lt / 0.35) * Math.PI);
+      fwd.set(0, Math.sin(gang), -Math.cos(gang));
+    } else return;
+    // 姿勢を滑らかに（描画のみ。ロジックの lean は直接使う）
+    var k2 = 1 - Math.exp(-dt * 14);
+    for (var key in target) J.pose[key] += (target[key] - J.pose[key]) * k2;
+    J.pose.skiYaw = skiYaw;
+    applyPose(J.pose, wob, animT);
+    J.root.position.set(x, y, z); J.root.rotation.set(pitch, yaw, roll);
+    jumperPos.set(x * 0.6, y, z);
+    // 影
+    var d = -z, gy = d >= 0 ? L.ground(d) + 0.08 : centerH(d);
+    var clr = Math.max(0, y - gy);
+    shadow.visible = ph === 'flight' || ph === 'landed' || ph === 'result';
+    shadow.position.set(x, gy + 0.05, z - 0.6); shadow.scale.setScalar(1.0 + clr * 0.012);
+    shadow.material.opacity = 0.32 * Math.max(0.15, 1 - clr / 140);
+  }
+
+  // カメラ：全フェーズでジャンパーの背後・やや上。fwd（進行方向）と法線 N で構成
+  var CAM = {
+    inrun:  { back: 6.8, up: 3.0, side: 1.0, ahead: 22, look: -3.6, fov: 62 },
+    flight: { back: 7.2, up: 3.9, side: 1.75, ahead: 16, look: -3.0, fov: 60 },
+    landed: { back: 4.6, up: 2.2, side: 6.4, ahead: 6, look: -0.6, fov: 56 }   // v7：着地後は斜め横へ回り込み、テレマーク（足の前後の開き）が見えるようにする
+  };
+  var camP = null, camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), N = new THREE.Vector3();
+  function updateCamera(dt) {
+    var ph = G.phase;
+    if (ph === 'title') {
+      var a = time * 0.06;
+      camera.position.set(-150 + Math.sin(a) * 30, 260, 240 + Math.cos(a) * 20);
+      camera.fov = 55; camera.updateProjectionMatrix();
+      camera.lookAt(10, 70, -210); camP = null; return;
+    }
+    var key = ph === 'inrun' ? 'inrun' : ph === 'flight' ? 'flight' : 'landed';
+    var tgt = CAM[key], f = G.flight;
+    var tg = { back: tgt.back, up: tgt.up, side: tgt.side, ahead: tgt.ahead, look: tgt.look, fov: tgt.fov };
+    if (ph === 'flight' && f) {
+      var clr = Math.max(0, f.clearance);
+      tg.look = -3.0 - Math.min(clr, 150) * 0.03;                 // 高いほど少し下（着地先）を見る
+      tg.up += Math.min(clr, 120) * 0.006;
+    }
+    if (!camP) camP = tg;
+    var k = 1 - Math.exp(-dt * (ph === 'flight' && f && f.t < 0.6 ? 4 : 3));
+    for (var key2 in tg) camP[key2] += (tg[key2] - camP[key2]) * k;
+    N.set(0, -fwd.z, fwd.y);   // fwd を X 軸まわりに +90°（斜面の法線方向）
+    if (N.y < 0) N.negate();
+    camPos.copy(jumperPos).addScaledVector(fwd, -camP.back).addScaledVector(N, camP.up); camPos.x += camP.side;
+    camLook.copy(jumperPos).addScaledVector(fwd, camP.ahead).addScaledVector(N, camP.look);
+    camLook.x -= camP.side * camP.ahead / camP.back * 0.55;   // 斜め後ろから見ても、ジャンパーが画面の中央寄りに来るよう向きを補正
+    // 見た目のふらつき（sway）と着地の瞬間に、カメラも軽く揺れる（描画だけ）
+    var shk = 0;
+    if (ph === 'flight' && f) shk = sway * sway * 0.2;
+    if (ph === 'landed') shk = 0.12 * Math.exp(-landedT() * 5);
+    shake += (shk - shake) * Math.min(1, dt * 8);
+    camera.position.copy(camPos);
+    if (shake > 0.005) { camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake; }
+    camera.fov = camP.fov; camera.updateProjectionMatrix();
+    camera.lookAt(camLook);
+    if (shake > 0.005) camera.rotateZ((Math.random() - 0.5) * shake * 0.08);
+  }
+  function animate(dt) {   // 描画側の補間だけ（ゲームの状態は変えない）
+    updateJumper(dt);
+    var fd = G.flight && (G.phase === 'flight' || G.phase === 'landed' || G.phase === 'result') ? G.flight.x : 0;
+    updateWorld(fd); updateFog(fd, dt); updateBandMesh(fd);
+    updateCamera(dt);
+    stepParticles(dt);
+    var f = G.flight, ph = G.phase, glow = (f && ph === 'flight') ? f.charge : 0;
+    var want = ph === 'flight' ? 14 + f.vx * 0.12 + glow * 14 : ph === 'inrun' ? 6 + G.inrunT * 6 : 0;
+    var speed = ph === 'flight' ? f.vx * 0.9 : ph === 'inrun' ? 30 : 8;
+    stepStreaks(dt, want, speed, glow);
+    // 帯：中にいる間は明るく、飛行後はほぼ消す
+    var inB = ph === 'flight' && f && f.mode === 'fly' && L.bandStatus(f.x, f.h).inBand;
+    var vis = ph === 'title' || ph === 'inrun' || (ph === 'flight' && f && f.mode === 'fly');
+    bandGroup.visible = vis && bandShown;
+    bandMats.face.opacity += ((inB ? 0.32 : 0.2) - bandMats.face.opacity) * Math.min(1, dt * 6);
+    bandMats.edge.color.setHex(inB ? 0xffffff : 0xc8fff6);
+    stepBandStreaks(dt, ph === 'flight' && f && f.mode === 'fly' && bandShown, f ? f.x : 0, f ? f.vx : 0);
+  }
+
+  // 左：帯メーター（ジャンパーを中心に上下 ±24m。帯の範囲・中心線・ジャンパー位置）／右：姿勢（前傾角）とピッチ
+  function drawLeanGauge() {
+    var c = $('leanCv'), x = c.getContext('2d'), w = c.width, h = c.height, f = G.flight;
+    if (!f) return;
+    x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, w, h);
+    var b = L.bandStatus(f.x, f.h), mw = w * 0.36, mx = w * 0.06, R = 24, sc = (h * 0.86) / (2 * R), cy = h / 2;
+    x.fillStyle = 'rgba(255,255,255,.1)'; x.fillRect(mx, h * 0.07, mw, h * 0.86);
+    var top = cy - (b.center + b.hw - f.h) * sc, bot = cy - (b.center - b.hw - f.h) * sc;
+    var t0 = Math.max(h * 0.07, Math.min(h * 0.93, top)), b0 = Math.max(h * 0.07, Math.min(h * 0.93, bot));
+    x.fillStyle = b.inBand ? 'rgba(63,224,200,.85)' : 'rgba(63,224,200,.5)'; if (b0 > t0) x.fillRect(mx, t0, mw, b0 - t0);
+    var cl = cy - (b.center - f.h) * sc;
+    if (cl > h * 0.07 && cl < h * 0.93) { x.strokeStyle = '#fff'; x.lineWidth = 1.5 * DPR; x.setLineDash([3 * DPR, 3 * DPR]); x.beginPath(); x.moveTo(mx, cl); x.lineTo(mx + mw, cl); x.stroke(); x.setLineDash([]); }
+    x.fillStyle = '#fff'; x.font = 'bold ' + Math.round(h * 0.16) + 'px sans-serif'; x.textAlign = 'center';
+    if (top < h * 0.07) x.fillText('▲', mx + mw / 2, h * 0.2);
+    if (bot > h * 0.93) x.fillText('▼', mx + mw / 2, h * 0.94);
+    // ジャンパー（中央の三角）
+    x.fillStyle = b.inBand ? '#ffffff' : '#ffb347'; x.beginPath(); x.moveTo(mx - 2 * DPR, cy - 5 * DPR); x.lineTo(mx + mw * 0.55, cy); x.lineTo(mx - 2 * DPR, cy + 5 * DPR); x.closePath(); x.fill();
+    // 右：姿勢
+    var ax = w * 0.52, ay = h * 0.72, r = Math.min(w * 0.4, h * 0.5), la = -f.lean * Math.PI / 90;
+    x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 2 * DPR; x.beginPath(); x.moveTo(ax, ay); x.lineTo(ax + r, ay); x.stroke();
+    x.strokeStyle = f.lean > 32 ? '#ff6b6b' : '#fff'; x.lineWidth = 3 * DPR; x.beginPath(); x.moveTo(ax, ay); x.lineTo(ax + Math.cos(la) * r, ay + Math.sin(la) * r); x.stroke();
+    x.fillStyle = '#fff'; x.textAlign = 'right'; x.font = 'bold ' + Math.round(h * 0.17) + 'px sans-serif';
+    x.fillText(Math.round(f.lean) + '°', w * 0.97, h * 0.26);
+    x.font = Math.round(h * 0.12) + 'px sans-serif';
+    x.fillText(f.pitch > 0.25 ? 'フレア' : f.pitch < -0.25 ? 'ダイブ' : '前傾', w * 0.97, h * 0.42);
+  }
+
+  // =================== HUD 更新 ===================
+  var lastPhase = null;
+  function syncScreens() {
+    var p = G.phase;
+    if (p === lastPhase) return;
+    lastPhase = p;
+    show('title', p === 'title'); show('inrun', p === 'inrun');
+    show('fly', p === 'flight'); show('result', p === 'result');
+    show('hud', p === 'flight' || p === 'landed' || p === 'inrun');
+    $('landBtn').classList.remove('on');
+    if (p === 'title') updateTitleBest();
+    if (p === 'result') fillResult();
+    if (p === 'flight') requestAnimationFrame(resize);
+  }
+  function fillResult() {
+    var r = G.result;
+    $('rHead').textContent = 'テレマーク着地 成功！';   // v7：結果は常に成功
+    $('rHead').className = 'ok';
+    $('rDist').innerHTML = ''; $('rDist').appendChild(document.createTextNode(fmtM(r.distance)));
+    var sm = document.createElement('small'); sm.textContent = ' m'; $('rDist').appendChild(sm);
+    $('rWhere').textContent = r.landLabel;
+    $('rMile').textContent = r.distance < 100 ? '到達：K点まであと ' + (100 - r.distance).toFixed(1) + ' m'
+      : r.distance < L.STADIUM_END ? '到達：' + r.milestone.text : '到達：' + r.area + '（' + r.lap + '周目）';
+    var rows = [['到達ゾーン', r.area], ['周回数', r.lap + '周目'], ['踏み切り', r.takeoff.label],
+      ['気流帯キープ率', Math.round(r.keepRate * 100) + '%'], ['最高高度', Math.round(r.maxH) + ' m'], ['着地', r.byButton ? 'テレマーク（自分で着地）' : 'テレマーク（気流が尽きて着地）']];
+    var tb = $('rTable'); tb.innerHTML = '';
+    rows.forEach(function (row) { var tr = document.createElement('tr'); row.forEach(function (c) { var td = document.createElement('td'); td.textContent = c; tr.appendChild(td); }); tb.appendChild(tr); });
+    var rb = $('rBest'); rb.textContent = 'ベスト記録 ' + fmtM(G.best) + ' m';
+    if (r.newBest) { var n = document.createElement('span'); n.className = 'new'; n.textContent = 'NEW!'; rb.appendChild(n); }
+  }
+  function updateHud() {
+    var p = G.phase;
+    if (p === 'inrun') {
+      $('gMarker').style.left = gx(Math.max(GAUGE_T0, G.inrunT));
+      $('dist').firstChild.nodeValue = '0.0'; $('alt').textContent = '助走中'; $('zoneHud').dataset.k = ''; $('zoneHud').textContent = '1周目・競技場';
+    }
+    if ((p === 'flight' || p === 'landed') && G.flight) {
+      var f = G.flight;
+      $('dist').firstChild.nodeValue = fmtM(p === 'landed' ? G.result.distance : f.x);
+      $('alt').textContent = p === 'flight' ? '地面まで ' + Math.max(0, f.clearance).toFixed(0) + ' m' : '';
+      var zx = p === 'landed' ? G.result.distance : f.x, zh = L.zoneInfo(Math.max(0, zx)), zt = zh.lap + '周目|' + zh.area;
+      if ($('zoneHud').dataset.k !== zt) { $('zoneHud').dataset.k = zt; $('zoneHud').innerHTML = ''; var lb = document.createElement('b'); lb.textContent = zh.lap + '周目'; $('zoneHud').appendChild(lb); $('zoneHud').appendChild(document.createTextNode('・' + zh.area)); }
+    }
+    if (p === 'flight') {
+      var f2 = G.flight;
+      // 帯との関係（「帯の中！」／「▲帯は上」／「▼帯は下」）と気流ゲージ
+      var bs = L.bandStatus(f2.x, f2.h), bi = $('bandInd');
+      var bt = bs.inBand ? '帯の中！' : bs.dy < 0 ? '▲帯は上' : '▼帯は下';
+      if (bi.textContent !== bt) bi.textContent = bt;
+      bi.className = bs.inBand ? 'in' : '';
+      $('liftFill').style.width = (f2.charge * 100).toFixed(1) + '%';
+      $('liftBar').classList.toggle('charging', bs.inBand && f2.mode === 'fly');
+      drawLeanGauge();
+      $('dragHint').style.opacity = f2.t < 4 ? 0.9 : 0;
+    }
+  }
+  var hookEvents = [];   // window.__game.drainEvents() 用（JSON にできる形だけ積む。?debug のときだけ）
+  function hookEvent(e) {
+    if (!DEBUG) return;
+    var o = { type: e.type, t: gameTime };
+    if (e.type === 'takeoff') o.grade = e.takeoff.grade;
+    else if (e.type === 'milestone') { o.kind = e.m.type; o.text = e.m.text; if (e.m.d != null) o.d = e.m.d; }
+    else if (e.type === 'landed') { o.distance = e.result.distance; o.success = e.result.success; o.telemark = e.result.telemark; o.byButton = e.result.byButton; o.zone = e.result.zone.kind; o.area = e.result.area; o.lap = e.result.lap; o.newBest = !!e.result.newBest; }
+    else if (e.type === 'phase') o.phase = e.phase;
+    hookEvents.push(o);
+  }
+  function handleEvents() {
+    var ev = G.drain();
+    for (var i = 0; i < ev.length; i++) {
+      var e = ev[i];
+      hookEvent(e);
+      if (e.type === 'takeoff') {
+        SFX.takeoff(e.takeoff.grade);
+        var col = { PERFECT: '#7dffa8', GREAT: '#ffe066', GOOD: '#ffffff', EARLY: '#ffb0a0', LATE: '#ffb0a0', AUTO: '#ff8a8a' }[e.takeoff.grade];
+        flashText('grade', e.takeoff.label, col);
+        spawnSpray(0, 120, -0.5, 22, 0xffffff, 4, 5);
+        pitchTarget = 0;
+      } else if (e.type === 'bandIn' || e.type === 'bandOut') {
+        if (time - lastBandSfx > 0.35) { lastBandSfx = time; SFX[e.type](); }
+      }
+      else if (e.type === 'milestone') {
+        var mt = e.m.type === 'fixed' ? e.m.d + 'm ' + e.m.text : e.m.text;
+        banner(mt, e.m.type === 'lap' ? 'lap' : e.m.type === 'zone' && e.m.zone === 'lava' ? 'bad' : '');
+        SFX.milestone(e.m.type === 'lap' ? 8 : e.m.type === 'zone' ? 2 + (L.LOOP.findIndex(function (z) { return z.kind === e.m.zone; }) % 4) : e.m.type === 'mark' ? 6 : L.MILESTONES.indexOf(e.m));
+      }
+      else if (e.type === 'landed') {
+        // v7：着地は必ずテレマーク成功。ベストは飛距離が上回ったら毎回保存
+        var r = e.result, f = G.flight, lv = r.zone.kind === 'lava';
+        SFX.success(lv); spawnSpray(0, f.h, -f.x, lv ? 70 : 50, lv ? 0xff8a3a : 0xffffff, lv ? 8 : 5, 7);
+        flashText('landMsg', 'テレマーク！', '#7dffa8');
+        if (r.newBest) { try { localStorage.setItem(BEST_KEY, String(G.best)); } catch (_) {} }
+      }
+    }
+  }
+
+  // =================== ループ ===================
+  // update(dt) = ゲーム内の時間を dt 秒進める（状態はここだけで変わる）／animate(dt) = 描画側の補間（姿勢・カメラ・粒子）／draw() = 画面に出す
+  // 普段は rAF の frame() が実時間で回す。window.__game.manual(true) の間は rAF では進めず、__game.step(dt) だけで進む
+  var lastT = performance.now(), frozen = false, timeScale = 1, bandShown = true, manual = false, gameTime = 0;
+  // tests/sim.js の帯追従ボットと同じ（logic.js の autoPitch）。autopilot({ keep: k, seed }) のときは維持率 k のボット（logic.js の keeperPitch）
+  var pilotKeep = null;
+  function pilotPitch(f) { return pilotKeep ? L.keeperPitch(f, pilotKeep.s, pilotKeep.r, pilotKeep.k) : L.autoPitch(f); }
+  function update(sdt) {
+    gameTime += sdt;
+    animT += sdt;
+    if (G.phase === 'flight' && autopilot) {
+      // デバッグ用の自動操縦（tests/sim.js の帯追従ボットと同じ制御）。1/60 秒刻みで操作して進める
+      var left = sdt;
+      while (left > 1e-6 && G.phase === 'flight') { var ch = Math.min(left, 1 / 60); G.setPitch(pilotPitch(G.flight)); G.step(ch); left -= ch; }
+    } else {
+      if (G.phase === 'flight') {
+        var inp = hold || (keys.up ? 1 : 0) - (keys.down ? 1 : 0);
+        pitchTarget = drag ? drag.p : inp;
+        var fp = G.flight.pitch;
+        G.setPitch(fp + (pitchTarget - fp) * Math.min(1, sdt * 6));
+      }
+      if (G.phase !== 'title' && G.phase !== 'result') G.step(sdt);
+    }
+    handleEvents();
+    stepSway(sdt);
+    pumpBanner(sdt);
+    stepFlashes(sdt);
+  }
+  function windSound() {
+    if (G.phase === 'flight') setWindSound(0.12 + G.flight.vx / 300 + G.flight.charge * 0.12, 400 + G.flight.vx * 12 + G.flight.charge * 500);
+    else if (G.phase === 'inrun') setWindSound(0.05 + G.inrunT * 0.06, 300 + G.inrunT * 200);
+    else setWindSound(0.0, 300);
+  }
+  function draw() {
+    syncScreens();
+    updateHud();
+    windSound();
+    renderer.render(scene, camera);
+  }
+  function frame(now) {
+    var dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+    if (!manual) {
+      time += dt;
+      if (!frozen) update(dt * timeScale);
+      animate(dt);
+      draw();
+    }
+    requestAnimationFrame(frame);
+  }
+  // ゲーム内の時間を dt 秒進める（1/60 秒以下に分けて update と animate を回す）。draw は最後に 1 回（ソフトウェア描画でも速く進められるように）
+  function stepGame(dt, noDraw) {
+    var left = Math.max(0, +dt || 0);
+    while (left > 1e-9) { var ch = Math.min(left, 1 / 60); time += ch; update(ch); animate(ch); left -= ch; }
+    if (!(dt > 0)) animate(0);
+    if (!noDraw) draw();
+  }
+  resize(); updateTitleBest();
+  requestAnimationFrame(frame);
+
+  // =================== デバッグフック（?debug のときだけ。画面には何も出さない） ===================
+  if (DEBUG) {
+    var proj = function (v) { var p = v.clone().project(camera); return { x: (p.x + 1) / 2 * W, y: (1 - p.y) / 2 * H, z: p.z }; };
+    // window.__game（webgame-prototype の references/game-hooks.md の約束）＋ このゲーム用の追加のフック
+    window.__game = {
+      // ---- 約束の入口 ----
+      manual: function (on) { manual = !!on; lastT = performance.now(); return manual; },   // true の間、rAF ではゲームを進めない（描画もしない）
+      step: function (dt) { stepGame(dt, false); return G.phase; },     // ゲーム内の時間を dt 秒進めて描画する（dt = 0 なら今の状態を描き直すだけ）
+      advance: function (dt) { stepGame(dt, true); return G.phase; },   // step と同じだが描画しない（長い区間を速く進める用。必要なら最後に step(0)）
+      settle: function (n, dt) { for (var i = 0; i < (n || 1); i++) animate(dt == null ? 0.05 : dt); draw(); },   // ゲームの時間は止めたまま、姿勢・カメラの補間だけ n コマ進めて描画
+      start: function () { goStart(); },                  // 「はじめる」「もう一度」と同じ（v7：そのまま助走が始まる）
+      tap: function () { audio(); doTap(); },             // 助走中の踏み切り
+      land: function () { audio(); doLand(); },           // 飛行中の「着地！」
+      toTitle: function () { SFX.click(); G.phase = 'title'; clearBanner(); },
+      hold: function (dir) { hold = dir; },               // ▲(1)/▼(-1) ボタンの長押し。0 で離す
+      touchDown: function (x, y) { audio(); return touchDown(x, y); },
+      touchMove: function (x, y) { touchMove(x, y); },
+      touchUp: function (x, y) { touchUp(x, y); },
+      drainEvents: function () { var e = hookEvents; hookEvents = []; return e; },
+      // ---- このゲーム用（v5 までの window.__ski の中身） ----
+      G: G, L: L, THREE: THREE,
+      state: function () { var f = G.flight; return { phase: G.phase, time: gameTime, manual: manual, inrunT: G.inrunT, landedT: G.landedT,
+        takeoff: G.takeoff && G.takeoff.grade, x: f && f.x, h: f && f.h, lean: f && f.lean, pitch: f && f.pitch, mode: f && f.mode, sway: sway,
+        charge: f && f.charge, band: f && L.bandStatus(f.x, f.h).rel, keep: f && L.keepRate(f),
+        result: G.result && { d: G.result.distance, ok: G.result.success, telemark: G.result.telemark, byButton: G.result.byButton, zone: G.result.zone.kind, keep: G.result.keepRate, area: G.result.area, lap: G.result.lap, label: G.result.landLabel, newBest: !!G.result.newBest }, best: G.best,
+        area: f && L.zoneInfo(Math.max(0, f.x)).area, lap: f && L.lapAt(Math.max(0, f.x)) }; },
+      freeze: function (b) { frozen = !!b; }, timeScale: function (s) { timeScale = s; },
+      autopilot: function (b) { autopilot = !!b; pilotKeep = b && typeof b === 'object' && b.keep != null ? { k: b.keep, r: L.rng(b.seed || 1), s: {} } : null; },
+      setPitch: function (p) { pitchTarget = p; if (G.flight) G.setPitch(p); },
+      // 帯の中心からの高さ dy（m）にジャンパーを置く（凍結中のスクリーンショット用）
+      forceBand: function (dy) { var f = G.flight; if (!f) return null; f.h = L.bandCenter(f.x) + dy; f.clearance = f.h - L.ground(f.x); return L.bandStatus(f.x, f.h); },
+      bandVisible: function (b) { bandShown = !!b; },
+      // 帯の中心（ジャンパーの前方 dx m）の画面上の位置。edge（−1〜1）を渡すと中心から半幅 × edge だけ上下した点（−1 = 下の縁、1 = 上の縁）
+      bandScreen: function (dx, edge) { var f = G.flight, x = (f ? f.x : 0) + dx; return proj(new THREE.Vector3(0, L.bandCenter(x) + (edge || 0) * L.bandHalfWidth(x), -x)); },
+      camCfg: function (phase, o) { for (var k in o) CAM[phase][k] = o[k]; camP = null; },
+      // 帯の中心の高さで距離 x に移す（遠いゾーンの撮影用。気流ゲージ満タン・沈下 0。以後は普通に物理が進む）
+      teleport: function (x) { var f = G.flight; if (!f) return false; f.x = x; f.h = L.bandCenter(x); f.charge = 1; f.vx = 30; f.sinkBase = 25; f.lift = 25; f.sink = 0; return true; },
+      world: function () { return { slots: slots.map(function (s) { return s.c; }), rebuilds: poolStats.rebuilds, instances: Object.keys(IM).reduce(function (o, k) { o[k] = IM[k].count; return o; }, {}), sceneChildren: scene.children.length, fog: scene.fog.color.getHexString() }; },
+      jumpTo: function (x, clearance) { var f = G.flight; if (!f) return false; f.x = x; f.h = L.ground(x) + (clearance == null ? 40 : clearance); f.sink = 0; return true; },
+      // 画面上でのジャンパー（頭・腰・足・スキー先端）の位置（px、#app 基準）と描画情報
+      jumper: function () {
+        J.root.updateMatrixWorld(true);
+        var head = new THREE.Vector3(), hip = new THREE.Vector3(), feet = new THREE.Vector3(), tipL = new THREE.Vector3(), tipR = new THREE.Vector3();
+        J.head.getWorldPosition(head); J.hip.getWorldPosition(hip); J.root.getWorldPosition(feet);
+        J.skis[0].localToWorld(tipL.set(0, 0, -2.3)); J.skis[1].localToWorld(tipR.set(0, 0, -2.3));
+        return { head: proj(head), hip: proj(hip), feet: proj(feet), tipL: proj(tipL), tipR: proj(tipR), W: W, H: H,
+          bodyToSkiDeg: (J.pose.torso + Math.PI / 2) * 180 / Math.PI, skiV: J.skis[0].rotation.y - J.skis[1].rotation.y, roll: J.root.rotation.z, yaw: J.root.rotation.y,
+          tele: J.pose.tele, footSplit: J.skis[1].position.z - J.skis[0].position.z,   // テレマークの開き（0〜1）と、左右の足の前後の差（m。左が前）
+          rearKneeY: (function () { var k = new THREE.Vector3(); J.legs[1].thigh.getWorldPosition(k); return k.y - feet.y; })(),
+          frontKneeY: (function () { var k = new THREE.Vector3(); J.legs[0].thigh.getWorldPosition(k); return k.y - feet.y; })() };
+      },
+      gl: function () { var i = renderer.info; return { webgl2: renderer.capabilities.isWebGL2, calls: i.render.calls, triangles: i.render.triangles, geometries: i.memory.geometries, textures: i.memory.textures }; },
+      canvasStats: function () {   // WebGL キャンバス自体の画素（DOM の HUD を含まない）
+        var c = document.createElement('canvas'); c.width = 90; c.height = 160; var x = c.getContext('2d'); x.drawImage(cv, 0, 0, 90, 160);
+        var d = x.getImageData(0, 0, 90, 160).data, s = 0, sq = 0, n = 0, cols = {};
+        for (var i = 0; i < d.length; i += 4) { var l = (d[i] + d[i + 1] + d[i + 2]) / 3; s += l; sq += l * l; n++; cols[(d[i] >> 4) + ',' + (d[i + 1] >> 4) + ',' + (d[i + 2] >> 4)] = 1; }
+        var m = s / n; return { mean: m, std: Math.sqrt(sq / n - m * m), colors: Object.keys(cols).length };
+      }
+    };
+  }
+})();
+</script>
+</body>
+</html>
